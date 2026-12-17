@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Elman Store Setup
  * Description: ساخت فروشگاه نمونه ائلمان برای WooCommerce و Flatsome؛ ایجاد دسته‌ها، محصولات نمونه، صفحات، تصاویر و صفحه اصلی قابل ویرایش با UX Builder.
- * Version: 1.6.0
+ * Version: 1.7.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -12,7 +12,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class Elman_Store_Setup {
-    const VERSION = '1.6.0';
+    const VERSION = '1.7.0';
     private static $instance;
     private $attachments = array();
     private $reset_seed_content = false;
@@ -28,6 +28,7 @@ final class Elman_Store_Setup {
         add_action( 'admin_init', array( $this, 'maybe_apply_layout_upgrade' ), 5 );
         add_action( 'admin_init', array( $this, 'maybe_seed_shop_filters' ), 10 );
         add_action( 'admin_init', array( $this, 'maybe_auto_setup' ), 20 );
+        add_action( 'admin_init', array( $this, 'maybe_assign_native_footer_block' ), 30 );
         add_action( 'admin_menu', array( $this, 'admin_menu' ), 80 );
         add_action( 'admin_post_elman_store_setup', array( $this, 'handle_setup' ) );
         add_shortcode( 'elman_contact_form', array( $this, 'render_contact_form' ) );
@@ -50,7 +51,7 @@ final class Elman_Store_Setup {
     }
 
     public function maybe_seed_shop_filters() {
-        if ( ! current_user_can( 'manage_options' ) || 'flatsome' !== get_template() || '2' === get_option( 'elman_shop_filter_widgets_version' ) ) { return; }
+        if ( ! current_user_can( 'manage_options' ) || 'flatsome' !== get_template() || '3' === get_option( 'elman_shop_filter_widgets_version' ) ) { return; }
         if ( ! class_exists( 'WC_Widget_Product_Search' ) || ! class_exists( 'WC_Widget_Price_Filter' ) || ! class_exists( 'WC_Widget_Product_Categories' ) ) { return; }
 
         $sidebars = get_option( 'sidebars_widgets', array() );
@@ -67,17 +68,25 @@ final class Elman_Store_Setup {
 
         foreach ( $seed as $base_id => $settings ) {
             $already_in_shop = false;
-            foreach ( $shop_widgets as $widget_id ) {
-                if ( 0 === strpos( (string) $widget_id, $base_id . '-' ) ) { $already_in_shop = true; break; }
-            }
-            if ( $already_in_shop ) { continue; }
-
             $option_name = 'widget_' . $base_id;
             $instances = get_option( $option_name, array() );
             if ( ! is_array( $instances ) ) { $instances = array(); }
+            foreach ( $shop_widgets as $widget_index => $widget_id ) {
+                $prefix = $base_id . '-';
+                if ( 0 !== strpos( (string) $widget_id, $prefix ) ) { continue; }
+                $saved_id = substr( (string) $widget_id, strlen( $prefix ) );
+                if ( ctype_digit( $saved_id ) && isset( $instances[ (int) $saved_id ] ) && is_array( $instances[ (int) $saved_id ] ) ) {
+                    $already_in_shop = true;
+                    break;
+                }
+                unset( $shop_widgets[ $widget_index ] );
+            }
+            if ( $already_in_shop ) { continue; }
+
             $numeric_ids = array_filter( array_map( 'intval', array_keys( $instances ) ) );
             $instance_id = $numeric_ids ? max( $numeric_ids ) + 1 : 1;
             $instances[ $instance_id ] = $settings;
+            $instances['_multiwidget'] = 1;
             update_option( $option_name, $instances );
             $shop_widgets[] = $base_id . '-' . $instance_id;
         }
@@ -85,7 +94,22 @@ final class Elman_Store_Setup {
         $sidebars['shop-sidebar'] = array_values( $shop_widgets );
         if ( ! isset( $sidebars['array_version'] ) ) { $sidebars['array_version'] = 3; }
         update_option( 'sidebars_widgets', $sidebars );
-        update_option( 'elman_shop_filter_widgets_version', '2', false );
+        if ( ! in_array( get_theme_mod( 'category_sidebar', 'none' ), array( 'left-sidebar', 'right-sidebar' ), true ) ) {
+            set_theme_mod( 'category_sidebar', 'left-sidebar' );
+        }
+        if ( ! get_theme_mod( 'category_filter_text' ) ) { set_theme_mod( 'category_filter_text', 'فیلتر محصولات' ); }
+        update_option( 'elman_shop_filter_widgets_version', '3', false );
+    }
+
+    public function maybe_assign_native_footer_block() {
+        if ( ! current_user_can( 'manage_options' ) || 'flatsome' !== get_template() || get_option( 'elman_footer_block_migration_version' ) ) { return; }
+        if ( ! post_type_exists( 'blocks' ) ) { return; }
+        $footer = get_page_by_path( 'elman-footer', OBJECT, 'blocks' );
+        if ( ! $footer ) { return; }
+
+        // Use the Elman footer in Flatsome's native footer-block selector only when no other block is selected.
+        if ( ! get_theme_mod( 'footer_block' ) ) { set_theme_mod( 'footer_block', 'elman-footer' ); }
+        update_option( 'elman_footer_block_migration_version', '1', false );
     }
 
     private function apply_full_width_layout() {
