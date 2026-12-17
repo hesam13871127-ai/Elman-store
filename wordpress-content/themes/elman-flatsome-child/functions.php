@@ -15,7 +15,11 @@ add_action( 'wp_enqueue_scripts', function () {
 
 add_action( 'after_switch_theme', function () {
     // Start with a full-width shop so a fresh install never renders Flatsome's empty-sidebar hint.
+    set_theme_mod( 'pages_template', 'blank' );
     set_theme_mod( 'category_sidebar', 'none' );
+    set_theme_mod( 'product_layout', 'no-sidebar' );
+    set_theme_mod( 'blog_layout', 'no-sidebar' );
+    set_theme_mod( 'blog_post_layout', 'no-sidebar' );
     set_theme_mod( 'category_grid_style', 'grid' );
 }, 10 );
 

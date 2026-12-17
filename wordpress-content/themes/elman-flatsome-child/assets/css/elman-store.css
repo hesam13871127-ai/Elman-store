@@ -102,3 +102,22 @@ h1, h2, h3, h4, h5, h6 { color: var(--elman-forest); }
   .elman-home-guidance .col-inner { padding: 16px; }
   .elman-editorial, .elman-contact-page { padding: 20px 16px; }
 }
+
+/* Flatsome's native "Page - Full Width" template keeps the global header/footer intact. */
+body.page-template-page-blank #content.content-area { width: 100%; max-width: none; margin: 0; padding: 0; }
+body.page-template-page-blank .elman-editorial,
+body.page-template-page-blank .elman-contact-page { width: min(100% - 32px, 1120px); margin: 24px auto 40px; }
+body.woocommerce.archive .category-page-row { width: min(100% - 32px, 1440px); max-width: 1440px; margin-inline: auto; }
+body.single-product .product-container { width: min(100% - 32px, 1440px); max-width: 1440px; margin-inline: auto; }
+body.woocommerce-cart .woocommerce,
+body.woocommerce-checkout .woocommerce,
+body.woocommerce-account .woocommerce { width: min(100% - 32px, 1280px); max-width: 1280px; margin: 24px auto 40px; }
+body.woocommerce.archive .category-page-row .product-small .box-text { text-align: right; }
+@media (max-width: 549px) {
+  body.woocommerce.archive .category-page-row,
+  body.single-product .product-container,
+  body.woocommerce-cart .woocommerce,
+  body.woocommerce-checkout .woocommerce,
+  body.woocommerce-account .woocommerce { width: calc(100% - 20px); }
+  body.woocommerce.archive .category-page-row { padding-inline: 0; }
+}

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Elman Store Setup
  * Description: ساخت فروشگاه نمونه ائلمان برای WooCommerce و Flatsome؛ ایجاد دسته‌ها، محصولات نمونه، صفحات، تصاویر و صفحه اصلی قابل ویرایش با UX Builder.
- * Version: 1.3.0
+ * Version: 1.4.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -12,9 +12,10 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class Elman_Store_Setup {
-    const VERSION = '1.3.0';
+    const VERSION = '1.4.0';
     private static $instance;
     private $attachments = array();
+    private $reset_seed_content = false;
 
     public static function instance() {
         if ( ! self::$instance ) { self::$instance = new self(); }
@@ -23,6 +24,8 @@ final class Elman_Store_Setup {
 
     private function __construct() {
         register_activation_hook( __FILE__, array( $this, 'activate' ) );
+        add_action( 'after_setup_theme', array( $this, 'maybe_apply_layout_upgrade' ), 30 );
+        add_action( 'admin_init', array( $this, 'maybe_apply_layout_upgrade' ), 5 );
         add_action( 'admin_init', array( $this, 'maybe_auto_setup' ), 20 );
         add_action( 'admin_menu', array( $this, 'admin_menu' ), 80 );
         add_action( 'admin_post_elman_store_setup', array( $this, 'handle_setup' ) );
@@ -35,6 +38,39 @@ final class Elman_Store_Setup {
         // Run automatically once, after WooCommerce and the active Flatsome theme are loaded.
         if ( ! get_option( 'elman_store_setup_complete' ) ) {
             update_option( 'elman_store_setup_pending', 1, false );
+        }
+    }
+
+    public function maybe_apply_layout_upgrade() {
+        if ( ! current_user_can( 'manage_options' ) || 'flatsome' !== get_template() || '1' === get_option( 'elman_store_layout_version' ) ) { return; }
+        $this->apply_full_width_layout();
+        $this->set_seed_pages_full_width();
+        update_option( 'elman_store_layout_version', '1', false );
+    }
+
+    private function apply_full_width_layout() {
+        // Native Flatsome settings: full-width pages and catalog, no empty right/left shop or product sidebar.
+        set_theme_mod( 'pages_template', 'blank' );
+        set_theme_mod( 'category_sidebar', 'none' );
+        set_theme_mod( 'product_layout', 'no-sidebar' );
+        set_theme_mod( 'blog_layout', 'no-sidebar' );
+        set_theme_mod( 'blog_post_layout', 'no-sidebar' );
+        set_theme_mod( 'category_grid_style', 'grid' );
+        set_theme_mod( 'category_row_count', 4 );
+        set_theme_mod( 'category_row_count_tablet', 3 );
+        set_theme_mod( 'category_row_count_mobile', 2 );
+        set_theme_mod( 'products_pr_page', 12 );
+        set_theme_mod( 'category_show_count', 0 );
+        set_theme_mod( 'default_title', 0 );
+    }
+
+    private function set_seed_pages_full_width() {
+        foreach ( array( 'home', 'shop', 'cart', 'checkout', 'my-account', 'about-elman', 'contact', 'terms', 'privacy-policy', 'shipping-returns', 'faq' ) as $slug ) {
+            $page = get_page_by_path( $slug, OBJECT, 'page' );
+            if ( $page ) {
+                update_post_meta( $page->ID, '_wp_page_template', 'default' );
+                update_post_meta( $page->ID, '_footer', 'normal' );
+            }
         }
     }
 
@@ -111,7 +147,7 @@ final class Elman_Store_Setup {
         ?>
         <div class="wrap" dir="rtl" style="max-width:900px">
             <h1>راه‌اندازی فروشگاه ائلمان استور</h1>
-            <p>این ابزار ۸ دسته و ۸ محصول نمونه با تصویر، صفحات فروشگاه، درباره‌ما و تماسِ کامل، منوی چندسطحی برای همه‌ی صفحات، فرم تماس ایمیلی، تنظیم هدر و فوتر Flatsome و سکشن‌های قابل‌ویرایش UX Builder را می‌سازد. اجرای دوباره، محتوای seed همین بسته را به‌روزرسانی می‌کند.</p>
+            <p>این ابزار صفحات و محصولات اولیه را می‌سازد و چیدمان تمام‌عرض Flatsome را فعال می‌کند. پس از ساخت، صفحه‌ها و بخش‌های خانه را با UX Builder، سربرگ را با Header Builder، پاورقی را با Footer Builder و محصولات را از پیشخوان ووکامرس ویرایش کنید. اجرای دوباره محتوای ویرایش‌شده‌ی صفحه‌ها، بلوک‌ها، منوها و محصولات را بازنویسی نمی‌کند.</p>
             <?php if ( isset( $_GET['elman_setup'] ) && 'done' === sanitize_key( $_GET['elman_setup'] ) ) : ?>
                 <div class="notice notice-success is-dismissible"><p>فروشگاه ائلمان با موفقیت آماده شد. پیش از فروش واقعی، نشانی و اطلاعات تماس، درگاه پرداخت، روش‌های ارسال، مالیات و سیاست‌های فروشگاه را بررسی کنید.</p></div>
             <?php elseif ( get_transient( 'elman_store_setup_auto_notice' ) ) : delete_transient( 'elman_store_setup_auto_notice' ); ?>
@@ -125,7 +161,7 @@ final class Elman_Store_Setup {
                 <h2 style="margin-top:0">محتوای آماده‌ی ورود</h2>
                 <ul style="list-style:disc;padding-right:22px;line-height:2">
                     <li>۸ دسته‌بندی و ۸ محصول نمونه با قیمت به تومان و شرح فارسی</li>
-                    <li>صفحه اصلی با اسلایدر سه‌تایی، دسته‌بندی، محصولات، مزایا، نظر مشتری و بنر</li>
+                    <li>صفحه اصلی با اسلایدر، دسته‌بندی، محصولات، راهنمای انتخاب و بنر؛ بدون نظر مشتری ساختگی</li>
                     <li>صفحه فروشگاه، سبد خرید، تسویه‌حساب، حساب کاربری، درباره ما، تماس، قوانین، حریم خصوصی، ارسال/مرجوعی و سوالات متداول</li>
                     <li>لوگوهای افقی/سفید، فاوآیکون، بنرها و تصاویر محصول در کتابخانه رسانه وردپرس</li>
                     <li>منوی ناوبری، UX Block فوتر و تنظیم صفحه اصلی به‌عنوان صفحه نخست</li>
@@ -134,7 +170,9 @@ final class Elman_Store_Setup {
                     <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
                         <input type="hidden" name="action" value="elman_store_setup">
                         <?php wp_nonce_field( 'elman_store_setup' ); ?>
-                        <?php submit_button( 'ساخت / به‌روزرسانی فروشگاه نمونه', 'primary large', 'submit', false ); ?>
+                        <p><label><input type="checkbox" name="elman_reset_seed_content" value="1"> متن اولیه‌ی صفحه‌ها و UX Blockها را جایگزین کن</label></p>
+                        <p class="description">این گزینه متن و بلوک‌های اولیه را دوباره می‌سازد و نوشته‌های ویرایش‌شده‌ی آن‌ها را جایگزین می‌کند. بدون انتخاب آن، محتوای فعلی حفظ می‌شود.</p>
+                        <?php submit_button( 'ساخت / تکمیل فروشگاه', 'primary large', 'submit', false ); ?>
                     </form>
                 <?php endif; ?>
             </div>
@@ -147,6 +185,7 @@ final class Elman_Store_Setup {
         if ( ! current_user_can( 'manage_woocommerce' ) ) { wp_die( 'دسترسی کافی ندارید.' ); }
         check_admin_referer( 'elman_store_setup' );
         if ( ! class_exists( 'WooCommerce' ) || ! post_type_exists( 'blocks' ) ) { wp_safe_redirect( admin_url( 'admin.php?page=elman-store-setup' ) ); exit; }
+        $this->reset_seed_content = isset( $_POST['elman_reset_seed_content'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['elman_reset_seed_content'] ) );
         $this->run_setup();
         update_option( 'elman_store_setup_complete', current_time( 'mysql' ), false );
         delete_option( 'elman_store_setup_pending' );
@@ -155,44 +194,54 @@ final class Elman_Store_Setup {
     }
 
     private function run_setup() {
-        update_option( 'blogname', 'ائلمان استور | Elman Store' );
-        update_option( 'blogdescription', 'لوازم جانبی موبایل با کیفیت، اصیل و به‌روز' );
-        update_option( 'WPLANG', 'fa_IR' );
-        update_option( 'woocommerce_currency', 'IRR' );
-        update_option( 'woocommerce_price_num_decimals', 0 );
-        update_option( 'woocommerce_currency_pos', 'right_space' );
-        update_option( 'woocommerce_weight_unit', 'kg' );
-        update_option( 'woocommerce_dimension_unit', 'cm' );
-        update_option( 'woocommerce_enable_reviews', 'yes' );
-        update_option( 'woocommerce_enable_coupons', 'yes' );
-        update_option( 'woocommerce_manage_stock', 'no' );
-        update_option( 'woocommerce_default_country', 'IR' );
-        update_option( 'woocommerce_allowed_countries', 'specific' );
-        update_option( 'woocommerce_specific_allowed_countries', array( 'IR' ) );
-        update_option( 'woocommerce_ship_to_countries', 'specific' );
-        update_option( 'woocommerce_specific_ship_to_countries', array( 'IR' ) );
-        update_option( 'woocommerce_enable_guest_checkout', 'yes' );
-        update_option( 'woocommerce_shipping_cost_requires_address', 'yes' );
+        $first_setup = ! get_option( 'elman_store_setup_complete' );
+        $this->apply_full_width_layout();
+        $this->set_seed_pages_full_width();
+        if ( $first_setup ) {
+            update_option( 'blogname', 'ائلمان استور | Elman Store' );
+            update_option( 'blogdescription', 'لوازم جانبی موبایل با کیفیت، اصیل و به‌روز' );
+            update_option( 'WPLANG', 'fa_IR' );
+            update_option( 'woocommerce_currency', 'IRR' );
+            update_option( 'woocommerce_price_num_decimals', 0 );
+            update_option( 'woocommerce_currency_pos', 'right_space' );
+            update_option( 'woocommerce_weight_unit', 'kg' );
+            update_option( 'woocommerce_dimension_unit', 'cm' );
+            update_option( 'woocommerce_enable_reviews', 'yes' );
+            update_option( 'woocommerce_enable_coupons', 'yes' );
+            update_option( 'woocommerce_manage_stock', 'no' );
+            update_option( 'woocommerce_default_country', 'IR' );
+            update_option( 'woocommerce_allowed_countries', 'specific' );
+            update_option( 'woocommerce_specific_allowed_countries', array( 'IR' ) );
+            update_option( 'woocommerce_ship_to_countries', 'specific' );
+            update_option( 'woocommerce_specific_ship_to_countries', array( 'IR' ) );
+            update_option( 'woocommerce_enable_guest_checkout', 'yes' );
+            update_option( 'woocommerce_shipping_cost_requires_address', 'yes' );
+        }
 
         $category_data = $this->categories();
         $category_ids = array();
         foreach ( $category_data as $category ) {
             $term = term_exists( $category['slug'], 'product_cat' );
-            if ( ! $term ) { $term = wp_insert_term( $category['name'], 'product_cat', array( 'slug' => $category['slug'] ) ); }
+            $is_new_category = ! $term;
+            if ( $is_new_category ) { $term = wp_insert_term( $category['name'], 'product_cat', array( 'slug' => $category['slug'], 'description' => $category['description'] ) ); }
             if ( is_wp_error( $term ) ) { continue; }
             $term_id = is_array( $term ) ? (int) $term['term_id'] : (int) $term;
             $category_ids[ $category['slug'] ] = $term_id;
-            $image_id = $this->media( $category['image'] );
-            if ( ! $image_id ) { $image_id = $this->media( 'product-case.jpg' ); }
-            if ( $image_id ) { update_term_meta( $term_id, 'thumbnail_id', $image_id ); }
-            wp_update_term( $term_id, 'product_cat', array( 'name' => $category['name'], 'slug' => $category['slug'], 'description' => $category['description'] ) );
+            // Never replace a merchant-picked category image; fill only a missing thumbnail.
+            if ( ! get_term_meta( $term_id, 'thumbnail_id', true ) ) {
+                $image_id = $this->media( $category['image'] );
+                if ( ! $image_id ) { $image_id = $this->media( 'product-case.jpg' ); }
+                if ( $image_id ) { update_term_meta( $term_id, 'thumbnail_id', $image_id ); }
+            }
         }
         // Set a real, imaged category as WooCommerce's default and remove legacy Uncategorized.
         if ( ! empty( $category_ids['accessories'] ) ) { $this->normalize_default_category( $category_ids['accessories'] ); }
 
         foreach ( $this->products() as $item ) {
             $product_id = wc_get_product_id_by_sku( $item['sku'] );
-            $product = $product_id ? wc_get_product( $product_id ) : new WC_Product_Simple();
+            // Keep merchant edits to an existing product; the seed only creates missing sample products.
+            if ( $product_id ) { continue; }
+            $product = new WC_Product_Simple();
             if ( ! $product ) { $product = new WC_Product_Simple(); }
             $product->set_name( $item['name'] );
             $product->set_slug( $item['slug'] );
@@ -215,46 +264,46 @@ final class Elman_Store_Setup {
         $page_ids = array();
         $page_ids['shop'] = wc_get_page_id( 'shop' );
         if ( $page_ids['shop'] < 1 ) { $page_ids['shop'] = $this->page( 'فروشگاه', 'shop', '[products limit="12" columns="4" paginate="true"]' ); }
-        $page_ids['cart'] = $this->woo_page( 'سبد خرید', 'cart', '[woocommerce_cart]' );
-        $page_ids['checkout'] = $this->woo_page( 'تسویه حساب', 'checkout', '[woocommerce_checkout]' );
-        $page_ids['myaccount'] = $this->woo_page( 'حساب کاربری', 'my-account', '[woocommerce_my_account]' );
+        $page_ids['cart'] = wc_get_page_id( 'cart' );
+        if ( $page_ids['cart'] < 1 ) { $page_ids['cart'] = $this->woo_page( 'سبد خرید', 'cart', '[woocommerce_cart]' ); }
+        $page_ids['checkout'] = wc_get_page_id( 'checkout' );
+        if ( $page_ids['checkout'] < 1 ) { $page_ids['checkout'] = $this->woo_page( 'تسویه حساب', 'checkout', '[woocommerce_checkout]' ); }
+        $page_ids['myaccount'] = wc_get_page_id( 'myaccount' );
+        if ( $page_ids['myaccount'] < 1 ) { $page_ids['myaccount'] = $this->woo_page( 'حساب کاربری', 'my-account', '[woocommerce_my_account]' ); }
         $page_ids['about'] = $this->page( 'درباره ما', 'about-elman', $this->about_content( $page_ids ) );
         $page_ids['contact'] = $this->page( 'تماس با ما', 'contact', $this->contact_content() );
-        $page_ids['terms'] = $this->page( 'قوانین و مقررات', 'terms', '<h2>قوانین و مقررات فروشگاه</h2><p>این صفحه متن نمونه است و پیش از انتشار باید با شرایط واقعی فروش، پرداخت، ارسال، مرجوعی و الزامات قانونی کسب‌وکار تکمیل و بازبینی شود.</p><h3>ثبت سفارش و پرداخت</h3><p>جزئیات نهایی پس از انتخاب درگاه پرداخت و روش‌های ارسال در این بخش درج شود.</p><h3>بازگشت کالا</h3><p>شرایط، مهلت و استثناهای مرجوعی را مطابق مقررات جاری و رویه‌ی فروشگاه اضافه کنید.</p>' );
-        $page_ids['privacy'] = $this->page( 'حریم خصوصی', 'privacy-policy', '<h2>حریم خصوصی</h2><p>این متن نمونه است. پیش از فعال‌سازی فروش واقعی، انواع داده‌های جمع‌آوری‌شده، کوکی‌ها، ابزارهای پرداخت/ارسال، مبنای پردازش، مدت نگهداری و راه تماس مسئول حریم خصوصی را مطابق رویه‌ی واقعی فروشگاه تکمیل کنید.</p>' );
-        $page_ids['returns'] = $this->page( 'راهنمای ارسال و مرجوعی', 'shipping-returns', '<h2>ارسال و مرجوعی</h2><p>هزینه و زمان ارسال در صفحه‌ی تسویه‌حساب محاسبه می‌شود. اطلاعات مناطق تحت پوشش، زمان‌های تحویل، شرایط بررسی کالا و روند بازگشت وجه باید پیش از انتشار با رویه‌ی واقعی فروشگاه جایگزین شود.</p>' );
-        $page_ids['faq'] = $this->page( 'سوالات متداول', 'faq', '<h2>پاسخ به پرسش‌های شما</h2><h3>چطور از سازگاری محصول با دستگاه مطمئن شوم؟</h3><p>مدل دقیق دستگاه را با مشخصات محصول تطبیق دهید یا پیش از سفارش با پشتیبانی فروشگاه هماهنگ کنید.</p><h3>سفارش چه زمانی ارسال می‌شود؟</h3><p>زمان‌بندی و روش تحویل باید مطابق رویه‌ی واقعی فروشگاه تکمیل شود.</p><h3>شرایط بازگشت کالا چیست؟</h3><p>جزئیات شرایط مرجوعی نمونه است و باید با سیاست فروشگاه و مقررات جاری جایگزین شود.</p>' );
+        $page_ids['terms'] = $this->page( 'قوانین و مقررات', 'terms', '<section class="elman-editorial"><h2>قوانین خرید</h2><p>پیش از پرداخت، نام کالا، مدل سازگار، قیمت و هزینه‌ی ارسال را بررسی کنید. سفارش پس از تأیید پرداخت ثبت می‌شود.</p><p>متن نهایی درباره‌ی پرداخت، ارسال، لغو و بازگشت کالا باید توسط مدیر فروشگاه و مطابق روش واقعی کار تکمیل شود.</p></section>' );
+        $page_ids['privacy'] = $this->page( 'حریم خصوصی', 'privacy-policy', '<section class="elman-editorial"><h2>حریم خصوصی</h2><p>اطلاعاتی که هنگام ثبت سفارش یا ارسال پیام وارد می‌کنید، برای پیگیری همان درخواست استفاده می‌شود.</p><p>مدیر سایت باید پیش از فروش، روش نگهداری و حذف اطلاعات، کوکی‌ها و سرویس‌های پرداخت و ارسال را در این صفحه دقیق معرفی کند.</p></section>' );
+        $page_ids['returns'] = $this->page( 'راهنمای ارسال و مرجوعی', 'shipping-returns', '<section class="elman-editorial"><h2>ارسال و بازگشت کالا</h2><p>روش و هزینه‌ی ارسال هنگام تسویه‌حساب نمایش داده می‌شود.</p><p>مهلت، شرایط و هزینه‌ی بازگشت کالا باید پیش از فروش با رویه‌ی واقعی فروشگاه در این صفحه تکمیل شود.</p></section>' );
+        $page_ids['faq'] = $this->page( 'سوالات متداول', 'faq', '<section class="elman-editorial"><h2>سوالات رایج</h2><h3>چطور سازگاری محصول را بررسی کنم؟</h3><p>مدل کامل دستگاه را با مشخصات محصول مقایسه کنید. اگر مطمئن نیستید، از فرم تماس بپرسید.</p><h3>هزینه‌ی ارسال کجا مشخص می‌شود؟</h3><p>هزینه‌ی قابل پرداخت در مرحله‌ی تسویه‌حساب نمایش داده می‌شود.</p><h3>چطور سفارش را پیگیری کنم؟</h3><p>شماره سفارش را نگه دارید و از صفحه‌ی تماس برای پیگیری پیام بفرستید.</p></section>' );
         $page_ids['home'] = $this->page( 'خانه', 'home', $this->homepage_content( $page_ids ) );
-        update_option( 'show_on_front', 'page' );
-        update_option( 'page_on_front', $page_ids['home'] );
-        update_option( 'woocommerce_shop_page_id', $page_ids['shop'] );
-        update_option( 'woocommerce_cart_page_id', $page_ids['cart'] );
-        update_option( 'woocommerce_checkout_page_id', $page_ids['checkout'] );
-        update_option( 'woocommerce_myaccount_page_id', $page_ids['myaccount'] );
-        update_option( 'woocommerce_terms_page_id', $page_ids['terms'] );
-        update_option( 'wp_page_for_privacy_policy', $page_ids['privacy'] );
+        if ( $first_setup || ! absint( get_option( 'page_on_front' ) ) ) {
+            update_option( 'show_on_front', 'page' );
+            update_option( 'page_on_front', $page_ids['home'] );
+        }
+        foreach ( array( 'shop', 'cart', 'checkout', 'myaccount' ) as $woo_page_key ) {
+            $option_key = 'woocommerce_' . ( 'myaccount' === $woo_page_key ? 'myaccount' : $woo_page_key ) . '_page_id';
+            if ( ! absint( get_option( $option_key ) ) && ! empty( $page_ids[ $woo_page_key ] ) ) { update_option( $option_key, $page_ids[ $woo_page_key ] ); }
+        }
+        if ( ! absint( get_option( 'woocommerce_terms_page_id' ) ) ) { update_option( 'woocommerce_terms_page_id', $page_ids['terms'] ); }
+        if ( ! absint( get_option( 'wp_page_for_privacy_policy' ) ) ) { update_option( 'wp_page_for_privacy_policy', $page_ids['privacy'] ); }
 
         $logo_id = $this->media( 'logo-horizontal.png' );
         $white_logo_id = $this->media( 'logo-horizontal-white.png' );
         $square_logo_id = $this->media( 'logo-square.png' );
-        if ( $logo_id ) { set_theme_mod( 'custom_logo', $logo_id ); set_theme_mod( 'header_logo', $logo_id ); }
-        if ( $square_logo_id ) { update_option( 'site_icon', $square_logo_id ); }
-        // Seed Flatsome Header Builder slots: desktop navigation/search/account/cart and compact mobile controls.
-        set_theme_mod( 'logo_position', 'left' );
-        set_theme_mod( 'header_elements_left', array( 'nav' ) );
-        set_theme_mod( 'header_elements_right', array( 'search-form', 'account', 'cart' ) );
-        set_theme_mod( 'header_mobile_elements_left', array( 'menu-icon' ) );
-        set_theme_mod( 'header_mobile_elements_right', array( 'search', 'account', 'cart' ) );
-        // Use Flatsome's native full-width catalog layout: never render the empty Shop Sidebar.
-        set_theme_mod( 'category_sidebar', 'none' );
-        set_theme_mod( 'category_grid_style', 'grid' );
-        set_theme_mod( 'category_row_count', 4 );
-        set_theme_mod( 'category_row_count_mobile', 2 );
-        set_theme_mod( 'products_pr_page', 12 );
-        set_theme_mod( 'category_show_count', 0 );
-        set_theme_mod( 'color_primary', '#1B4332' );
-        set_theme_mod( 'color_secondary', '#40916C' );
-        set_theme_mod( 'color_links', '#40916C' );
+        if ( $logo_id && ! get_theme_mod( 'custom_logo' ) ) { set_theme_mod( 'custom_logo', $logo_id ); set_theme_mod( 'header_logo', $logo_id ); }
+        if ( $square_logo_id && ! get_option( 'site_icon' ) ) { update_option( 'site_icon', $square_logo_id ); }
+        // Initial brand defaults only. Header Builder changes made later are left untouched.
+        if ( $first_setup ) {
+            set_theme_mod( 'logo_position', 'left' );
+            set_theme_mod( 'header_elements_left', array( 'nav' ) );
+            set_theme_mod( 'header_elements_right', array( 'search-form', 'account', 'cart' ) );
+            set_theme_mod( 'header_mobile_elements_left', array( 'menu-icon' ) );
+            set_theme_mod( 'header_mobile_elements_right', array( 'search', 'account', 'cart' ) );
+            set_theme_mod( 'color_primary', '#1B4332' );
+            set_theme_mod( 'color_secondary', '#40916C' );
+            set_theme_mod( 'color_links', '#40916C' );
+        }
         $this->setup_menus( $page_ids );
         $this->setup_footer_block( $page_ids, $white_logo_id ? $white_logo_id : $logo_id );
         $this->setup_shipping();
@@ -262,35 +311,26 @@ final class Elman_Store_Setup {
     }
 
     private function about_content( $pages ) {
-        return '<section class="elman-editorial"><p class="lead">ائلمان استور برای یک انتخاب ساده‌تر شکل گرفته است: پیدا کردن لوازم جانبی مناسب، با توضیح روشن و تجربه‌ی خریدی که از ابتدا تا دریافت سفارش قابل‌پیگیری باشد.</p>
-        <h2>فروشگاهی برای نیازهای روزمره‌ی موبایل</h2>
-        <p>گوشی و ابزارهای دیجیتال هر روز همراه ما هستند؛ از مسیر رفت‌وآمد و کار تا ثبت لحظه‌های شخصی. قاب، محافظ صفحه، شارژر، کابل، هندزفری و لوازم همراه، جزئیات کوچکی‌اند که می‌توانند استفاده‌ی روزانه را امن‌تر و راحت‌تر کنند. ائلمان استور این دسته‌ها را در یک فروشگاه منظم کنار هم می‌آورد تا به‌جای جست‌وجوی پراکنده، بتوانید نیازتان را پیدا کنید و گزینه‌ها را با حوصله بررسی کنید.</p>
-        <h2>انتخاب آگاهانه، نه خرید عجولانه</h2>
-        <p>هر دستگاه و هر شیوه‌ی استفاده با دیگری فرق دارد. به همین دلیل، صفحه‌ی هر محصول باید تا جای ممکن مشخصات، سازگاری، کاربرد و نکته‌های مهم پیش از خرید را روشن کند. پیشنهاد می‌کنیم پیش از ثبت سفارش، مدل دقیق گوشی یا وسیله‌ی خود را با عنوان و توضیحات محصول تطبیق دهید. اگر درباره‌ی سازگاری، نوع درگاه، اندازه یا کاربرد محصول پرسشی دارید، از فرم تماس همین سایت استفاده کنید و مدل دستگاه را در پیام بنویسید.</p>
-        <h2>چه چیزهایی برای ما اهمیت دارد؟</h2>
-        <ul><li><strong>شفافیت:</strong> قیمت، مشخصات و شرایط سفارش باید پیش از پرداخت قابل‌مشاهده باشد.</li><li><strong>کاربردپذیری:</strong> محصول باید برای نیاز واقعی مشتری انتخاب شود، نه فقط ظاهر یا تبلیغ.</li><li><strong>پاسخ‌گویی:</strong> پرسش درباره‌ی انتخاب محصول یا پیگیری سفارش باید مسیر مشخصی برای رسیدگی داشته باشد.</li><li><strong>بهبود پیوسته:</strong> توضیحات و فرایندهای فروشگاه با بازخورد مشتریان و تغییر نیازها به‌روز می‌شوند.</li></ul>
-        <h2>از مرور محصولات تا پیگیری سفارش</h2>
-        <p>در فروشگاه می‌توانید دسته‌بندی‌ها را مرور کنید، محصولات را مقایسه کنید و کالای انتخابی را به سبد خرید بیفزایید. شرایط پرداخت، هزینه‌ی ارسال و اطلاعات تحویل باید پیش از نهایی‌کردن خرید در صفحه‌ی تسویه‌حساب نمایش داده شود. پس از ثبت سفارش، شماره‌ی سفارش را نگه دارید تا در صورت نیاز، پیگیری دقیق‌تری انجام شود. راهنمای ارسال و مرجوعی و قوانین فروشگاه نیز از فوتر در دسترس است.</p>
-        <h2>ائلمان در مسیر اعتماد</h2>
-        <p>اعتماد با یک ادعا ساخته نمی‌شود؛ با اطلاعات روشن، تجربه‌ی منصفانه و پیگیری مسئولانه شکل می‌گیرد. به همین خاطر، جزئیات مربوط به اصالت کالا، گارانتی، روش‌های ارسال و مهلت بازگشت باید برای هر محصول و هر سفارش دقیق و مطابق واقعیت درج شود. ما از شما دعوت می‌کنیم پیش از خرید این اطلاعات را بخوانید و اگر نکته‌ای مبهم بود، از راه تماس با ما بپرسید.</p>
-        <p>برای دیدن محصولات، به <a href="' . esc_url( ! empty( $pages['shop'] ) ? get_permalink( $pages['shop'] ) : home_url( '/shop/' ) ) . '">فروشگاه ائلمان</a> بروید؛ برای پرسش یا پیگیری سفارش نیز <a href="' . esc_url( home_url( '/contact/' ) ) . '">با ما تماس بگیرید</a>.</p></section>';
+        $shop_url = ! empty( $pages['shop'] ) ? get_permalink( $pages['shop'] ) : home_url( '/shop/' );
+        $contact_url = ! empty( $pages['contact'] ) ? get_permalink( $pages['contact'] ) : home_url( '/contact/' );
+        return '<section class="elman-editorial"><p class="lead">ائلمان استور جایی برای پیدا کردن لوازم جانبی موبایل است؛ ساده، روشن و بی‌دردسر.</p>
+        <h2>چه چیزهایی پیدا می‌کنید؟</h2><p>قاب، محافظ صفحه، شارژر، کابل، هندزفری و لوازم کاربردی دیگر. مشخصات هر کالا را بخوانید و مدل دستگاه‌تان را با آن تطبیق دهید.</p>
+        <h2>پیش از خرید</h2><p>اگر درباره‌ی سازگاری یا انتخاب محصول پرسشی دارید، مدل دستگاه و نام کالا را در <a href="' . esc_url( $contact_url ) . '">فرم تماس</a> بنویسید. هزینه و روش ارسال را هم پیش از نهایی‌کردن سفارش در صفحه‌ی تسویه‌حساب ببینید.</p>
+        <p>برای دیدن کالاها به <a href="' . esc_url( $shop_url ) . '">فروشگاه</a> بروید. اطلاعاتی مثل نشانی، تلفن، گارانتی و شرایط بازگشت باید پیش از فروش توسط مدیریت فروشگاه تکمیل شود.</p></section>';
     }
 
     private function contact_content() {
-        return '<section class="elman-contact-page"><p class="lead">برای انتخاب محصول، بررسی سازگاری با دستگاه، پرسش درباره‌ی سفارش یا اعلام بازخورد، از فرم زیر برای ارتباط با ائلمان استور استفاده کنید.</p>
-        <h2>چطور سریع‌تر راهنمایی بگیریم؟</h2>
-        <p>برای پرسش درباره‌ی محصول، نام کالا و مدل دقیق گوشی یا دستگاه خود را بنویسید. برای پیگیری سفارش، شماره‌ی سفارش را در کادر مربوط وارد کنید و موضوع را کوتاه و روشن توضیح دهید. این اطلاعات کمک می‌کند درخواست شما به‌درستی بررسی شود. لطفاً شماره‌ی کامل کارت بانکی، رمز پویا، رمز حساب کاربری یا اطلاعات محرمانه را در پیام ارسال نکنید.</p>
-        <h2>چه درخواست‌هایی را می‌توانید بفرستید؟</h2>
-        <ul><li>پرسش درباره‌ی مدل، اندازه یا سازگاری محصول</li><li>راهنمایی پیش از خرید یا مقایسه‌ی دو محصول</li><li>پیگیری وضعیت سفارش، ارسال یا دریافت کالا</li><li>گزارش مشکل پس از دریافت سفارش یا درخواست راهنمایی درباره‌ی مرجوعی</li><li>پیشنهاد برای بهترشدن محصولات و تجربه‌ی فروشگاه</li></ul>
-        <h2>فرم ارتباط با پشتیبانی</h2>
-        <p>پیام شما به نشانی ایمیل مدیر سایت ارسال می‌شود. تحویل ایمیل به تنظیمات ارسال ایمیل هاست وابسته است؛ اگر پاسخ دریافت نکردید، مدیر فروشگاه باید تنظیمات ایمیل یا راه ارتباطی مستقیم را در همین صفحه تکمیل کند.</p>
+        return '<section class="elman-contact-page"><p class="lead">برای پرسش درباره‌ی کالا یا پیگیری سفارش، پیام بفرستید.</p>
+        <p>برای راهنمایی بهتر، نام محصول و مدل دقیق دستگاه‌تان را بنویسید. برای پیگیری سفارش، شماره سفارش را هم اضافه کنید. اطلاعات بانکی یا رمز عبور را ارسال نکنید.</p>
+        <h2>فرم تماس</h2><p>پیام از طریق ایمیل مدیر سایت ارسال می‌شود؛ کارکرد آن به تنظیم ایمیل هاست بستگی دارد.</p>
         [elman_contact_form]
-        <h2>پیش از ارسال پیام</h2>
-        <p>راهنمای <a href="' . esc_url( home_url( '/faq/' ) ) . '">سوالات متداول</a> و صفحه‌ی <a href="' . esc_url( home_url( '/shipping-returns/' ) ) . '">ارسال و مرجوعی</a> را هم ببینید؛ شاید پاسخ پرسش شما همان‌جا باشد. برای پیگیری، ایمیلی را وارد کنید که به آن دسترسی دارید و پس از ارسال موفق فرم، صندوق ورودی و پوشه‌ی هرزنامه را بررسی کنید.</p></section>';
+        <p>پاسخ پرسش‌های رایج را در <a href="' . esc_url( home_url( '/faq/' ) ) . '">سوالات متداول</a> و <a href="' . esc_url( home_url( '/shipping-returns/' ) ) . '">راهنمای ارسال و بازگشت</a> ببینید.</p></section>';
     }
 
     private function page( $title, $slug, $content ) {
         $existing = get_page_by_path( $slug, OBJECT, 'page' );
+        // Preserve UX Builder work by default; replacement is available only as an explicit admin action.
+        if ( $existing && ! $this->reset_seed_content ) { return (int) $existing->ID; }
         $post = array( 'post_title' => $title, 'post_name' => $slug, 'post_type' => 'page', 'post_status' => 'publish', 'post_content' => $content );
         if ( $existing ) { $post['ID'] = $existing->ID; return (int) wp_update_post( $post ); }
         return (int) wp_insert_post( $post );
@@ -298,7 +338,7 @@ final class Elman_Store_Setup {
 
     private function woo_page( $title, $slug, $content ) {
         $id = $this->page( $title, $slug, $content );
-        if ( $id ) { update_post_meta( $id, '_wp_page_template', 'default' ); }
+        if ( $id && ! get_post_meta( $id, '_wp_page_template', true ) ) { update_post_meta( $id, '_wp_page_template', 'default' ); }
         return $id;
     }
 
@@ -331,6 +371,7 @@ final class Elman_Store_Setup {
     private function setup_menus( $pages ) {
         $menu_name = 'منوی اصلی ائلمان';
         $menu = wp_get_nav_menu_object( $menu_name );
+        $is_new_menu = ! $menu;
         if ( $menu ) { $menu_id = (int) $menu->term_id; }
         else {
             $created = wp_create_nav_menu( $menu_name );
@@ -338,8 +379,13 @@ final class Elman_Store_Setup {
             $menu_id = (int) $created;
         }
         if ( ! $menu_id ) { return; }
+        $locations = get_theme_mod( 'nav_menu_locations', array() );
+        if ( ! $is_new_menu ) {
+            if ( empty( $locations['primary'] ) ) { $locations['primary'] = $menu_id; set_theme_mod( 'nav_menu_locations', $locations ); }
+            return; // Keep the merchant's edited or reordered menu intact.
+        }
 
-        // Rebuild only this package-owned menu so every generated page has a direct menu destination.
+        // Populate the new package menu once; subsequent setup runs never rebuild it.
         $old_items = wp_get_nav_menu_items( $menu_id );
         if ( $old_items ) { foreach ( $old_items as $old_item ) { wp_delete_post( $old_item->ID, true ); } }
         $ids = array();
@@ -382,14 +428,16 @@ final class Elman_Store_Setup {
         $add_page( 'checkout', 'تسویه‌حساب', 'myaccount' );
 
         $locations = get_theme_mod( 'nav_menu_locations', array() );
-        $locations['primary'] = $menu_id;
-        $locations['elman_footer'] = $menu_id;
+        if ( empty( $locations['primary'] ) ) { $locations['primary'] = $menu_id; }
+        if ( empty( $locations['elman_footer'] ) ) { $locations['elman_footer'] = $menu_id; }
         set_theme_mod( 'nav_menu_locations', $locations );
     }
 
     private function save_ux_block( $slug, $title, $content ) {
         if ( ! post_type_exists( 'blocks' ) ) { return false; }
         $existing = get_page_by_path( $slug, OBJECT, 'blocks' );
+        // UX Blocks are merchant-editable; replace them only after an explicit admin opt-in.
+        if ( $existing && ! $this->reset_seed_content ) { return (int) $existing->ID; }
         $post = array( 'post_title' => $title, 'post_name' => $slug, 'post_type' => 'blocks', 'post_status' => 'publish', 'post_content' => $content );
         if ( $existing ) { $post['ID'] = $existing->ID; $block_id = wp_update_post( $post, true ); }
         else { $block_id = wp_insert_post( $post, true ); }
@@ -415,10 +463,10 @@ final class Elman_Store_Setup {
         $content .= '[col span="3"][ux_text text_color="light"]' . $logo_html . '<p>لوازم جانبی موبایل باکیفیت، اصیل و به‌روز؛ انتخابی مطمئن برای هر روز.</p>[/ux_text][/col]';
         $content .= '[col span="3"][ux_text text_color="light"]<h3>دسترسی سریع</h3><p><a href="' . esc_url( $home_url ) . '">خانه</a></p><p><a href="' . esc_url( $shop_url ) . '">فروشگاه</a></p><p><a href="' . esc_url( $about_url ) . '">درباره ائلمان</a></p><p><a href="' . esc_url( $contact_url ) . '">تماس با ما</a></p><p><a href="' . esc_url( $account_url ) . '">حساب کاربری</a></p><p><a href="' . esc_url( $cart_url ) . '">سبد خرید</a></p><p><a href="' . esc_url( $checkout_url ) . '">تسویه‌حساب</a></p><p><a href="' . esc_url( $terms_url ) . '">قوانین و مقررات</a></p><p><a href="' . esc_url( $returns_url ) . '">ارسال و مرجوعی</a></p><p><a href="' . esc_url( $privacy_url ) . '">حریم خصوصی</a></p><p><a href="' . esc_url( $faq_url ) . '">سوالات متداول</a></p>[/ux_text][/col]';
         $content .= '[col span="3"][ux_text text_color="light"]<h3>دسته‌بندی‌ها</h3><p><a href="' . esc_url( home_url( '/product-category/phone-cases/' ) ) . '">قاب و گارد موبایل</a></p><p><a href="' . esc_url( home_url( '/product-category/screen-protectors/' ) ) . '">گلس و محافظ صفحه</a></p><p><a href="' . esc_url( home_url( '/product-category/chargers/' ) ) . '">شارژر و کابل</a></p><p><a href="' . esc_url( home_url( '/product-category/earphones/' ) ) . '">هندزفری و ایرپاد</a></p><p><a href="' . esc_url( home_url( '/product-category/power-bank/' ) ) . '">پاوربانک</a></p><p><a href="' . esc_url( home_url( '/product-category/holders-stands/' ) ) . '">هولدر و پایه</a></p><p><a href="' . esc_url( home_url( '/product-category/cables-adapters/' ) ) . '">کابل و مبدل</a></p><p><a href="' . esc_url( home_url( '/product-category/accessories/' ) ) . '">لوازم جانبی متفرقه</a></p>[/ux_text][/col]';
-        $content .= '[col span="3"][ux_text text_color="light"]<h3>پشتیبانی</h3><p>راه‌های تماس و شبکه‌های اجتماعی پس از درج اطلاعات مالک در این بخش نمایش داده می‌شوند.</p><p>ساعات پاسخ‌گویی پیشنهادی: هر روز، ۹ تا ۲۱</p>[/ux_text][/col]';
+        $content .= '[col span="3"][ux_text text_color="light"]<h3>پشتیبانی</h3><p>شماره تماس و ساعت پاسخ‌گویی را در این بخش وارد کنید.</p><p>برای پرسش، از صفحه تماس با ما استفاده کنید.</p>[/ux_text][/col]';
         $content .= '[/row][/section]';
-        if ( $this->save_ux_block( 'elman-footer', 'پابرگ ائلمان استور', $content ) ) {
-            // Flatsome outputs this UX Block through its Footer Builder block slot; edit it later with UX Builder.
+        if ( $this->save_ux_block( 'elman-footer', 'پابرگ ائلمان استور', $content ) && ! get_theme_mod( 'footer_block' ) ) {
+            // Flatsome outputs this editable UX Block through the global Footer Builder block slot.
             set_theme_mod( 'footer_block', 'elman-footer' );
         }
     }
@@ -517,9 +565,9 @@ final class Elman_Store_Setup {
             $default_term = get_term( $default_id, 'product_cat' );
             if ( $default_term && ! is_wp_error( $default_term ) ) {
                 $identity = strtolower( $default_term->slug . ' ' . $default_term->name );
-                if ( 0 === (int) $default_term->count && ( false !== strpos( $identity, 'uncategor' ) || false !== strpos( $identity, 'بدون دسته' ) || false !== strpos( $identity, 'دسته بندی نشده' ) ) ) {
-                    $legacy_ids[] = $default_id;
-                }
+                $is_uncategorized = false !== strpos( $identity, 'uncategor' ) || false !== strpos( $identity, 'بدون دسته' ) || false !== strpos( $identity, 'دسته بندی نشده' );
+                if ( ! $is_uncategorized ) { return; } // Respect a merchant-selected default category.
+                if ( 0 === (int) $default_term->count ) { $legacy_ids[] = $default_id; }
             }
         }
         foreach ( array( 'uncategorized', 'uncategorised' ) as $slug ) {

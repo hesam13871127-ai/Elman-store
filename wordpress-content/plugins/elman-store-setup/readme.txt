@@ -3,17 +3,17 @@ Contributors: elmanstore
 Requires at least: 6.5
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 1.2.0
+Stable tag: 1.4.0
 
-One-time WooCommerce store seed for the Elman Store Flatsome child theme. The plugin requires WooCommerce and the active Persian Flatsome parent theme (UX Blocks post type).
+WooCommerce store setup for the Elman Store Flatsome child theme. Requires WooCommerce and the active Persian Flatsome parent theme (UX Blocks post type). Existing installs get a one-time full-width layout migration.
 
 == Installation ==
 1. Back up the site.
 2. Install and activate WooCommerce and Persian Flatsome.
 3. Install and activate this ZIP. The first admin request seeds the store automatically. If a dependency was missing, activate it and visit the setup page under WooCommerce.
-4. Edit Home in UX Builder and the generated UX Blocks under UX Blocks; the Footer Builder uses the generated Elman footer block.
+4. The full-width page template keeps Flatsome's header and footer on every page. Edit pages with UX Builder, the header with Header Builder, and the Elman footer UX Block from UX Blocks. Store archives and product pages use no-sidebar layouts by default.
 
 == Includes ==
-Creates 8 WooCommerce product categories and 8 published simple products with images, SKU, short/long Persian copy and Toman-denominated sample prices; installs shop/cart/checkout/account, home, long-form about/contact, terms, privacy, FAQ, and shipping/returns pages; assigns the home page, multilevel menu, site logo, site icon, Header Builder elements and editable Footer Builder UX Block; imports bundled images; adds reusable UX Blocks for the home hero/benefits/promotions; and provides a nonce-protected contact form that emails the WordPress admin address.
+Creates 8 WooCommerce categories with images and 8 sample products; installs shop/cart/checkout/account and Persian information pages; assigns the home page, primary menu and editable Flatsome header/footer; imports bundled images; creates editable UX Blocks for the home hero, guidance and promotions; and provides a nonce-protected contact form that emails the WordPress admin address. Existing pages, UX Blocks, menus and products are preserved by default when setup is run again.
 
-Sample prices, review text, shipping amounts, and legal page copy require owner review before launch. The contact form sends with wp_mail() to the WordPress admin email, so configure outgoing mail/SMTP and verify delivery. Payment gateways and business phone/address/social details are not provisioned.
+Sample prices, shipping amounts and legal page copy require owner review before launch. There are no fabricated customer testimonials. An explicit checkbox on the setup page can restore the starter text and UX Blocks (overwriting edited copy); leave it unchecked to preserve edits. The contact form sends with wp_mail() to the WordPress admin email, so configure outgoing mail/SMTP and verify delivery. Payment gateways and business phone/address/social details are not provisioned.
