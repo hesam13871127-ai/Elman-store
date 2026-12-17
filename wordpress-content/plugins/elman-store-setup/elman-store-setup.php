@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Elman Store Setup
  * Description: ساخت فروشگاه نمونه ائلمان برای WooCommerce و Flatsome؛ ایجاد دسته‌ها، محصولات نمونه، صفحات، تصاویر و صفحه اصلی قابل ویرایش با UX Builder.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -12,7 +12,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class Elman_Store_Setup {
-    const VERSION = '1.2.0';
+    const VERSION = '1.3.0';
     private static $instance;
     private $attachments = array();
 
@@ -177,15 +177,18 @@ final class Elman_Store_Setup {
         $category_data = $this->categories();
         $category_ids = array();
         foreach ( $category_data as $category ) {
-            $term = term_exists( $category['name'], 'product_cat' );
+            $term = term_exists( $category['slug'], 'product_cat' );
             if ( ! $term ) { $term = wp_insert_term( $category['name'], 'product_cat', array( 'slug' => $category['slug'] ) ); }
             if ( is_wp_error( $term ) ) { continue; }
             $term_id = is_array( $term ) ? (int) $term['term_id'] : (int) $term;
             $category_ids[ $category['slug'] ] = $term_id;
             $image_id = $this->media( $category['image'] );
+            if ( ! $image_id ) { $image_id = $this->media( 'product-case.jpg' ); }
             if ( $image_id ) { update_term_meta( $term_id, 'thumbnail_id', $image_id ); }
-            wp_update_term( $term_id, 'product_cat', array( 'description' => $category['description'] ) );
+            wp_update_term( $term_id, 'product_cat', array( 'name' => $category['name'], 'slug' => $category['slug'], 'description' => $category['description'] ) );
         }
+        // Set a real, imaged category as WooCommerce's default and remove legacy Uncategorized.
+        if ( ! empty( $category_ids['accessories'] ) ) { $this->normalize_default_category( $category_ids['accessories'] ); }
 
         foreach ( $this->products() as $item ) {
             $product_id = wc_get_product_id_by_sku( $item['sku'] );
@@ -242,6 +245,16 @@ final class Elman_Store_Setup {
         set_theme_mod( 'header_elements_right', array( 'search-form', 'account', 'cart' ) );
         set_theme_mod( 'header_mobile_elements_left', array( 'menu-icon' ) );
         set_theme_mod( 'header_mobile_elements_right', array( 'search', 'account', 'cart' ) );
+        // Use Flatsome's native full-width catalog layout: never render the empty Shop Sidebar.
+        set_theme_mod( 'category_sidebar', 'none' );
+        set_theme_mod( 'category_grid_style', 'grid' );
+        set_theme_mod( 'category_row_count', 4 );
+        set_theme_mod( 'category_row_count_mobile', 2 );
+        set_theme_mod( 'products_pr_page', 12 );
+        set_theme_mod( 'category_show_count', 0 );
+        set_theme_mod( 'color_primary', '#1B4332' );
+        set_theme_mod( 'color_secondary', '#40916C' );
+        set_theme_mod( 'color_links', '#40916C' );
         $this->setup_menus( $page_ids );
         $this->setup_footer_block( $page_ids, $white_logo_id ? $white_logo_id : $logo_id );
         $this->setup_shipping();
@@ -472,12 +485,12 @@ final class Elman_Store_Setup {
             $slides .= '[/text_box][/ux_banner]';
         }
         $slides .= '[/ux_slider]';
-        $hero_section = '[section label="اسلایدر اصلی" padding="0px"]' . $slides . '[/section]';
+        $hero_section = '[section label="اسلایدر اصلی" class="elman-home-hero" padding="0px"]' . $slides . '[/section]';
         $hero_block = $this->save_ux_block( 'elman-home-hero', 'اسلایدر اصلی ائلمان', $hero_section );
         $content = $hero_block ? '[block id="elman-home-hero"]' : $hero_section;
-        $benefits_section = '[section label="مزایای خرید" padding="24px 0px 12px"][row columns="4"]';
-        $benefits_section .= '[col span="3"][ux_text]<h3>ارسال سریع و مطمئن</h3><p>به سراسر ایران</p>[/ux_text][/col][col span="3"][ux_text]<h3>ضمانت اصالت کالا</h3><p>با خیال راحت انتخاب کنید</p>[/ux_text][/col]';
-        $benefits_section .= '[col span="3"][ux_text]<h3>۷ روز فرصت بازگشت</h3><p>خریدی بدون نگرانی</p>[/ux_text][/col][col span="3"][ux_text]<h3>پشتیبانی همراه شما</h3><p>هر روز، از ۹ تا ۲۱</p>[/ux_text][/col][/row][/section]';
+        $benefits_section = '[section label="راهنمای خرید" class="elman-home-guidance" padding="24px 0px 12px"][row columns="4"]';
+        $benefits_section .= '[col span="3"][ux_text]<h3>سازگاری در اولویت</h3><p>پیش از خرید، مدل دقیق دستگاهت را بررسی کن.</p>[/ux_text][/col][col span="3"][ux_text]<h3>مشخصات روشن</h3><p>جزئیات هر کالا را پیش از انتخاب بخوان.</p>[/ux_text][/col]';
+        $benefits_section .= '[col span="3"][ux_text]<h3>ارسال شفاف</h3><p>روش و هزینه‌ی ارسال در تسویه‌حساب نمایش داده می‌شود.</p>[/ux_text][/col][col span="3"][ux_text]<h3>پاسخ‌گویی</h3><p>برای راهنمایی، از فرم تماس فروشگاه پیام بفرست.</p>[/ux_text][/col][/row][/section]';
         $benefits_block = $this->save_ux_block( 'elman-home-benefits', 'مزایای خرید ائلمان', $benefits_section );
         $content .= $benefits_block ? '[block id="elman-home-benefits"]' : $benefits_section;
         $content .= '[section label="دسته‌بندی‌ها" padding="56px 0px 24px"][row][col span="12"][title text="انتخاب آسان، زندگی راحت‌تر" tag_name="h2"][/col][/row][product_categories number="8" columns="4" hide_empty="0" orderby="menu_order"][/section]';
@@ -487,15 +500,36 @@ final class Elman_Store_Setup {
         $promotions .= '[col span="6"][ux_banner height="300px" bg="' . absint( $banner_case ) . '" bg_size="cover" bg_pos="center"] [text_box width="55" position_x="80" position_y="50" text_align="right" bg="rgba(253,251,247,0.86)"][ux_text]<h2>محافظت، با حس خوب.</h2><p>قاب‌هایی باکیفیت که زیبایی گوشی‌ات را حفظ می‌کنند.</p>[/ux_text][button text="انتخاب قاب" link="/product-category/phone-cases/" color="primary"][/text_box][/ux_banner][/col][/row][/section]';
         $promotion_block = $this->save_ux_block( 'elman-home-promotions', 'بنرهای پیشنهادی صفحه اصلی', $promotions );
         $content .= $promotion_block ? '[block id="elman-home-promotions"]' : $promotions;
-        $content .= '[section label="چرا ائلمان" bg_color="#FDFBF7" padding="56px 0px"][row][col span="12"][title text="چرا ائلمان استور؟" tag_name="h2"][/col][/row][row columns="4"]';
-        $content .= '[col span="3"][ux_text]<h3>اصالت، همیشه</h3><p>هر محصول با دقت انتخاب می‌شود تا از کیفیت و اصالتش مطمئن باشی.</p>[/ux_text][/col][col span="3"][ux_text]<h3>انتخابی که می‌ارزد</h3><p>کیفیت خوب، قیمت منصفانه و توضیح شفاف.</p>[/ux_text][/col]';
-        $content .= '[col span="3"][ux_text]<h3>سریع تا دم در</h3><p>بسته‌بندی امن و ارسال در کوتاه‌ترین زمان.</p>[/ux_text][/col][col span="3"][ux_text]<h3>کنارت می‌مانیم</h3><p>پیش و پس از خرید، همراه و پاسخ‌گوی شما هستیم.</p>[/ux_text][/col][/row][/section]';
-        $content .= '[section label="نظرات مشتریان" bg_color="#EEF1E9" padding="54px 0px"][row][col span="12"][title text="تجربه‌ی خوب، از نگاه شما" tag_name="h2"][/col][/row][row columns="3"]';
-        $content .= '[col span="4"][ux_text]<p>★★★★★</p><p>«قاب دقیقاً همون چیزی بود که دنبالش بودم؛ هم خوش‌دسته هم گوشی رو خیلی خوب پوشش می‌ده. بسته‌بندی و ارسال هم عالی بود.»</p><b>مشتری نمونه ۱</b><p>بازخورد نمایشی</p>[/ux_text][/col]';
-        $content .= '[col span="4"][ux_text]<p>★★★★★</p><p>«برای انتخاب شارژر راهنمایی گرفتم و خیلی خوب جواب دادن. محصول اصل بود و زودتر از چیزی که فکر می‌کردم رسید.»</p><b>مشتری نمونه ۲</b><p>بازخورد نمایشی</p>[/ux_text][/col]';
-        $content .= '[col span="4"][ux_text]<p>★★★★★</p><p>«کیفیت هندزفری عالیه و توضیحات سایت هم دقیق بود. از تجربه‌ی خرید واقعاً راضی‌ام.»</p><b>مشتری نمونه ۳</b><p>بازخورد نمایشی</p>[/ux_text][/col][/row][/section]';
+        $content .= '[section label="انتخاب آگاهانه" class="elman-home-guidance" bg_color="#FDFBF7" padding="48px 0px"][row][col span="12"][title text="انتخابی که با دستگاهت سازگار باشد" tag_name="h2"][/col][/row][row columns="3"]';
+        $content .= '[col span="4"][ux_text]<h3>۱. مدل دستگاهت را پیدا کن</h3><p>نام و مدل کامل گوشی یا وسیله را از تنظیمات دستگاه بررسی کن؛ شباهت نام مدل‌ها همیشه به معنی سازگاری نیست.</p>[/ux_text][/col]';
+        $content .= '[col span="4"][ux_text]<h3>۲. مشخصات کالا را بخوان</h3><p>نوع درگاه، ابعاد، سازگاری و اقلام همراه را در توضیحات محصول تطبیق بده؛ اگر ابهامی بود از فرم تماس بپرس.</p>[/ux_text][/col]';
+        $content .= '[col span="4"][ux_text]<h3>۳. شرایط سفارش را ببین</h3><p>هزینه و روش ارسال در مرحله‌ی تسویه‌حساب نمایش داده می‌شود. شرایط بازگشت کالا را پیش از خرید در صفحه‌ی راهنما مطالعه کن.</p>[/ux_text][/col][/row][/section]';
         $content .= '[section label="بنر پایانی" padding="40px 0px"][ux_banner height="330px" bg="' . absint( $power ) . '" bg_size="cover" bg_pos="center"] [text_box width="45" position_x="80" position_y="50" text_align="right" bg="rgba(27,67,50,0.87)" text_color="light"][ux_text]<h2>همراه خوبت را از ائلمان پیدا کن.</h2><p>کیفیت، زیبایی و آرامش خاطر؛ همه در یک انتخاب.</p>[/ux_text][button text="شروع خرید" link="' . esc_url( $shop_url ) . '" color="white"][/text_box][/ux_banner][/section]';
         return $content;
+    }
+
+    private function normalize_default_category( $target_id ) {
+        $target_id = absint( $target_id );
+        if ( ! $target_id ) { return; }
+        $legacy_ids = array();
+        $default_id = absint( get_option( 'default_product_cat', 0 ) );
+        if ( $default_id && $default_id !== $target_id ) {
+            $default_term = get_term( $default_id, 'product_cat' );
+            if ( $default_term && ! is_wp_error( $default_term ) ) {
+                $identity = strtolower( $default_term->slug . ' ' . $default_term->name );
+                if ( 0 === (int) $default_term->count && ( false !== strpos( $identity, 'uncategor' ) || false !== strpos( $identity, 'بدون دسته' ) || false !== strpos( $identity, 'دسته بندی نشده' ) ) ) {
+                    $legacy_ids[] = $default_id;
+                }
+            }
+        }
+        foreach ( array( 'uncategorized', 'uncategorised' ) as $slug ) {
+            $legacy = get_term_by( 'slug', $slug, 'product_cat' );
+            if ( $legacy && ! is_wp_error( $legacy ) && (int) $legacy->term_id !== $target_id && 0 === (int) $legacy->count ) { $legacy_ids[] = (int) $legacy->term_id; }
+        }
+        $legacy_ids = array_unique( array_filter( array_map( 'absint', $legacy_ids ) ) );
+        update_option( 'default_product_cat', $target_id );
+        // Remove only empty legacy defaults; never reclassify or delete customer catalog items.
+        foreach ( $legacy_ids as $legacy_id ) { wp_delete_term( $legacy_id, 'product_cat' ); }
     }
 
     private function categories() {

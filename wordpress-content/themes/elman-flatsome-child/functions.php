@@ -6,9 +6,18 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 add_action( 'wp_enqueue_scripts', function () {
-    wp_enqueue_style( 'elman-flatsome-child', get_stylesheet_uri(), array(), '1.0.0' );
-    wp_enqueue_style( 'elman-store-palette', get_stylesheet_directory_uri() . '/assets/css/elman-store.css', array( 'elman-flatsome-child' ), '1.0.0' );
+    $theme_version = wp_get_theme()->get( 'Version' );
+    $palette_path = get_stylesheet_directory() . '/assets/css/elman-store.css';
+    $palette_version = file_exists( $palette_path ) ? (string) filemtime( $palette_path ) : $theme_version;
+    wp_enqueue_style( 'elman-flatsome-child', get_stylesheet_uri(), array(), $theme_version );
+    wp_enqueue_style( 'elman-store-palette', get_stylesheet_directory_uri() . '/assets/css/elman-store.css', array( 'elman-flatsome-child' ), $palette_version );
 }, 30 );
+
+add_action( 'after_switch_theme', function () {
+    // Start with a full-width shop so a fresh install never renders Flatsome's empty-sidebar hint.
+    set_theme_mod( 'category_sidebar', 'none' );
+    set_theme_mod( 'category_grid_style', 'grid' );
+}, 10 );
 
 add_action( 'after_setup_theme', function () {
     add_theme_support( 'woocommerce' );
