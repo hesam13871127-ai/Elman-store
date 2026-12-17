@@ -90,12 +90,18 @@ h1, h2, h3, h4, h5, h6 { color: var(--elman-forest); }
 
 /* Refined Flatsome storefront surfaces; content remains editable in UX Builder. */
 .elman-home-hero .banner { overflow: hidden; }
-/* Copy sits directly on the artwork without the former boxed panel; UX Builder controls its content and position. */
+/* Force legacy and new UX Builder banner copy to sit directly on the artwork; content/placement remain editable. */
+.home .banner .text-box,
 .elman-home-hero .text-box,
 .elman-home-promotions .text-box,
 .elman-home-bottom .text-box { max-width: min(520px, 90%); background: transparent !important; box-shadow: none !important; }
+.home .banner .text-box-content,
+.elman-home-hero .text-box-content,
+.elman-home-promotions .text-box-content,
+.elman-home-bottom .text-box-content { background-color: transparent !important; box-shadow: none !important; border: 0 !important; }
 .elman-home-hero .text-box h1 { margin: 8px 0 12px; font-size: clamp(28px, 3.2vw, 46px); line-height: 1.45; }
 .elman-home-hero .text-box p { line-height: 1.9; }
+.home .banner .text-box .text-inner p:not([style]) { color: var(--elman-muted) !important; }
 .elman-home-hero .text-box h1,
 .elman-home-hero .text-box p,
 .elman-home-promotions .text-box h2,
@@ -121,9 +127,8 @@ h1, h2, h3, h4, h5, h6 { color: var(--elman-forest); }
   .elman-home-hero .banner { min-height: 350px; }
   .elman-home-promotions .banner,
   .elman-home-bottom .banner { min-height: 300px; }
-  .elman-home-hero .banner-bg img.bg,
-  .elman-home-promotions .banner-bg img.bg,
-  .elman-home-bottom .banner-bg img.bg { object-position: 72% center !important; }
+  body.home .banner .banner-bg img.bg { object-position: 72% center !important; }
+  body.home .banner .text-box,
   .elman-home-hero .text-box,
   .elman-home-promotions .text-box,
   .elman-home-bottom .text-box { left: 50% !important; right: auto !important; top: 50% !important; width: 88% !important; max-width: none; transform: translate(-50%, -50%) !important; padding: 0 !important; }
