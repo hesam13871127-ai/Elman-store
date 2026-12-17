@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Elman Store Setup
  * Description: ساخت فروشگاه نمونه ائلمان برای WooCommerce و Flatsome؛ ایجاد دسته‌ها، محصولات نمونه، صفحات، تصاویر و صفحه اصلی قابل ویرایش با UX Builder.
- * Version: 1.4.0
+ * Version: 1.6.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -12,7 +12,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class Elman_Store_Setup {
-    const VERSION = '1.4.0';
+    const VERSION = '1.6.0';
     private static $instance;
     private $attachments = array();
     private $reset_seed_content = false;
@@ -26,6 +26,7 @@ final class Elman_Store_Setup {
         register_activation_hook( __FILE__, array( $this, 'activate' ) );
         add_action( 'after_setup_theme', array( $this, 'maybe_apply_layout_upgrade' ), 30 );
         add_action( 'admin_init', array( $this, 'maybe_apply_layout_upgrade' ), 5 );
+        add_action( 'admin_init', array( $this, 'maybe_seed_shop_filters' ), 10 );
         add_action( 'admin_init', array( $this, 'maybe_auto_setup' ), 20 );
         add_action( 'admin_menu', array( $this, 'admin_menu' ), 80 );
         add_action( 'admin_post_elman_store_setup', array( $this, 'handle_setup' ) );
@@ -42,16 +43,56 @@ final class Elman_Store_Setup {
     }
 
     public function maybe_apply_layout_upgrade() {
-        if ( ! current_user_can( 'manage_options' ) || 'flatsome' !== get_template() || '1' === get_option( 'elman_store_layout_version' ) ) { return; }
+        if ( ! current_user_can( 'manage_options' ) || 'flatsome' !== get_template() || '2' === get_option( 'elman_store_layout_version' ) ) { return; }
         $this->apply_full_width_layout();
         $this->set_seed_pages_full_width();
-        update_option( 'elman_store_layout_version', '1', false );
+        update_option( 'elman_store_layout_version', '2', false );
+    }
+
+    public function maybe_seed_shop_filters() {
+        if ( ! current_user_can( 'manage_options' ) || 'flatsome' !== get_template() || '2' === get_option( 'elman_shop_filter_widgets_version' ) ) { return; }
+        if ( ! class_exists( 'WC_Widget_Product_Search' ) || ! class_exists( 'WC_Widget_Price_Filter' ) || ! class_exists( 'WC_Widget_Product_Categories' ) ) { return; }
+
+        $sidebars = get_option( 'sidebars_widgets', array() );
+        if ( ! is_array( $sidebars ) ) { $sidebars = array(); }
+        $shop_widgets = isset( $sidebars['shop-sidebar'] ) && is_array( $sidebars['shop-sidebar'] ) ? $sidebars['shop-sidebar'] : array();
+        $seed = array(
+            'woocommerce_product_search' => array( 'title' => 'جستجو در فروشگاه' ),
+            'woocommerce_price_filter' => array( 'title' => 'فیلتر قیمت' ),
+            'woocommerce_product_categories' => array(
+                'title' => 'دسته‌بندی کالاها', 'orderby' => 'name', 'dropdown' => 0, 'count' => 0,
+                'hierarchical' => 1, 'show_children_only' => 0, 'hide_empty' => 0, 'max_depth' => '',
+            ),
+        );
+
+        foreach ( $seed as $base_id => $settings ) {
+            $already_in_shop = false;
+            foreach ( $shop_widgets as $widget_id ) {
+                if ( 0 === strpos( (string) $widget_id, $base_id . '-' ) ) { $already_in_shop = true; break; }
+            }
+            if ( $already_in_shop ) { continue; }
+
+            $option_name = 'widget_' . $base_id;
+            $instances = get_option( $option_name, array() );
+            if ( ! is_array( $instances ) ) { $instances = array(); }
+            $numeric_ids = array_filter( array_map( 'intval', array_keys( $instances ) ) );
+            $instance_id = $numeric_ids ? max( $numeric_ids ) + 1 : 1;
+            $instances[ $instance_id ] = $settings;
+            update_option( $option_name, $instances );
+            $shop_widgets[] = $base_id . '-' . $instance_id;
+        }
+
+        $sidebars['shop-sidebar'] = array_values( $shop_widgets );
+        if ( ! isset( $sidebars['array_version'] ) ) { $sidebars['array_version'] = 3; }
+        update_option( 'sidebars_widgets', $sidebars );
+        update_option( 'elman_shop_filter_widgets_version', '2', false );
     }
 
     private function apply_full_width_layout() {
-        // Native Flatsome settings: full-width pages and catalog, no empty right/left shop or product sidebar.
+        // Native Flatsome settings: full-width pages, a populated RTL right-hand shop filter column, and no product sidebar.
         set_theme_mod( 'pages_template', 'blank' );
-        set_theme_mod( 'category_sidebar', 'none' );
+        set_theme_mod( 'category_sidebar', 'left-sidebar' );
+        set_theme_mod( 'category_filter_text', 'فیلتر محصولات' );
         set_theme_mod( 'product_layout', 'no-sidebar' );
         set_theme_mod( 'blog_layout', 'no-sidebar' );
         set_theme_mod( 'blog_post_layout', 'no-sidebar' );
@@ -147,7 +188,7 @@ final class Elman_Store_Setup {
         ?>
         <div class="wrap" dir="rtl" style="max-width:900px">
             <h1>راه‌اندازی فروشگاه ائلمان استور</h1>
-            <p>این ابزار صفحات و محصولات اولیه را می‌سازد و چیدمان تمام‌عرض Flatsome را فعال می‌کند. پس از ساخت، صفحه‌ها و بخش‌های خانه را با UX Builder، سربرگ را با Header Builder، پاورقی را با Footer Builder و محصولات را از پیشخوان ووکامرس ویرایش کنید. اجرای دوباره محتوای ویرایش‌شده‌ی صفحه‌ها، بلوک‌ها، منوها و محصولات را بازنویسی نمی‌کند.</p>
+            <p>این ابزار صفحه‌ها و محصولات اولیه را می‌سازد و چیدمان تمام‌عرض صفحه‌ها را فعال می‌کند. متن و دکمه‌ی بنرها بدون کارت پس‌زمینه است. صفحه‌ها و بخش‌های خانه را با UX Builder، سربرگ را با Header Builder، پاورقی را از UX Blocks و تنظیم Footer در Flatsome، فیلترهای فروشگاه را در Shop Sidebar و محصول‌ها را از ووکامرس ویرایش کنید. اجرای دوباره، محتوای ویرایش‌شده را بازنویسی نمی‌کند؛ برای جایگزینی متن‌های قدیمی، گزینه‌ی بازنشانی را آگاهانه انتخاب کنید.</p>
             <?php if ( isset( $_GET['elman_setup'] ) && 'done' === sanitize_key( $_GET['elman_setup'] ) ) : ?>
                 <div class="notice notice-success is-dismissible"><p>فروشگاه ائلمان با موفقیت آماده شد. پیش از فروش واقعی، نشانی و اطلاعات تماس، درگاه پرداخت، روش‌های ارسال، مالیات و سیاست‌های فروشگاه را بررسی کنید.</p></div>
             <?php elseif ( get_transient( 'elman_store_setup_auto_notice' ) ) : delete_transient( 'elman_store_setup_auto_notice' ); ?>
@@ -195,9 +236,9 @@ final class Elman_Store_Setup {
 
     private function run_setup() {
         $first_setup = ! get_option( 'elman_store_setup_complete' );
-        $this->apply_full_width_layout();
-        $this->set_seed_pages_full_width();
         if ( $first_setup ) {
+            $this->apply_full_width_layout();
+            $this->set_seed_pages_full_width();
             update_option( 'blogname', 'ائلمان استور | Elman Store' );
             update_option( 'blogdescription', 'لوازم جانبی موبایل با کیفیت، اصیل و به‌روز' );
             update_option( 'WPLANG', 'fa_IR' );
@@ -517,8 +558,9 @@ final class Elman_Store_Setup {
         $audio = $this->media( 'hero-audio.jpg' );
         $power = $this->media( 'hero-power.jpg' );
         $shop_url = ! empty( $pages['shop'] ) ? get_permalink( $pages['shop'] ) : home_url( '/shop/' );
-        $banner_case = $this->media( 'product-case.jpg' );
-        $banner_power = $this->media( 'product-powerbank.jpg' );
+        // Use the wide hero artwork with clear copy space so these banners need no boxed text panel.
+        $banner_case = $case;
+        $banner_power = $power;
         $slides = '[ux_slider timer="6000" arrows="true" bullets="true"]';
         $slide_data = array(
             array( $case, 'محافظی به زیبایی گوشی‌ات', 'زیبایی گوشی‌ات را ماندگار کن.', 'قاب‌های خوش‌ساخت و مقاوم برای محافظتی که از چشم نمی‌افتد.', 'دیدن قاب‌های جدید' ),
@@ -527,7 +569,7 @@ final class Elman_Store_Setup {
         );
         foreach ( $slide_data as $slide ) {
             $slides .= '[ux_banner height="440px" bg="' . absint( $slide[0] ) . '" bg_size="cover" bg_pos="center" text_pos="center"]';
-            $slides .= '[text_box width="42" position_x="78" position_y="50" text_align="right" bg="rgba(253,251,247,0.82)" bg_radius="4"]';
+            $slides .= '[text_box width="42" position_x="78" position_y="50" text_align="right" text_color="dark"]';
             $slides .= '[ux_text]<p style="color:#40916C">' . esc_html( $slide[1] ) . '</p><h1 style="color:#1B4332">' . esc_html( $slide[2] ) . '</h1><p>' . esc_html( $slide[3] ) . '</p>[/ux_text]';
             $slides .= '[button text="' . esc_attr( $slide[4] ) . '" link="#elman-products" color="primary"]';
             $slides .= '[/text_box][/ux_banner]';
@@ -543,16 +585,16 @@ final class Elman_Store_Setup {
         $content .= $benefits_block ? '[block id="elman-home-benefits"]' : $benefits_section;
         $content .= '[section label="دسته‌بندی‌ها" padding="56px 0px 24px"][row][col span="12"][title text="انتخاب آسان، زندگی راحت‌تر" tag_name="h2"][/col][/row][product_categories number="8" columns="4" hide_empty="0" orderby="menu_order"][/section]';
         $content .= '[section label="محصولات منتخب" id="elman-products" bg_color="#F6F2EA" padding="56px 0px"][row][col span="12"][title text="محبوب‌های این روزها" tag_name="h2"][/col][/row][products limit="8" columns="4" orderby="popularity" order="DESC"][/section]';
-        $promotions = '[section label="پیشنهادهای میانی" padding="40px 0px"][row]';
-        $promotions .= '[col span="6"][ux_banner height="300px" bg="' . absint( $banner_power ) . '" bg_size="cover" bg_pos="center"] [text_box width="55" position_x="80" position_y="50" text_align="right" bg="rgba(253,251,247,0.86)"][ux_text]<h2>انرژی همراهت بماند.</h2><p>پاوربانک‌های قدرتمند برای روزهای پرمشغله.</p>[/ux_text][button text="کشف پاوربانک‌ها" link="/product-category/power-bank/" color="primary"][/text_box][/ux_banner][/col]';
-        $promotions .= '[col span="6"][ux_banner height="300px" bg="' . absint( $banner_case ) . '" bg_size="cover" bg_pos="center"] [text_box width="55" position_x="80" position_y="50" text_align="right" bg="rgba(253,251,247,0.86)"][ux_text]<h2>محافظت، با حس خوب.</h2><p>قاب‌هایی باکیفیت که زیبایی گوشی‌ات را حفظ می‌کنند.</p>[/ux_text][button text="انتخاب قاب" link="/product-category/phone-cases/" color="primary"][/text_box][/ux_banner][/col][/row][/section]';
+        $promotions = '[section label="پیشنهادهای میانی" class="elman-home-promotions" padding="40px 0px"][row]';
+        $promotions .= '[col span="6"][ux_banner height="300px" bg="' . absint( $banner_power ) . '" bg_size="cover" bg_pos="center"] [text_box width="55" position_x="80" position_y="50" text_align="right" text_color="dark"][ux_text]<h2>انرژی همراهت بماند.</h2><p>پاوربانک‌های روزمره را ببین.</p>[/ux_text][button text="دیدن پاوربانک‌ها" link="/product-category/power-bank/" color="primary"][/text_box][/ux_banner][/col]';
+        $promotions .= '[col span="6"][ux_banner height="300px" bg="' . absint( $banner_case ) . '" bg_size="cover" bg_pos="center"] [text_box width="55" position_x="80" position_y="50" text_align="right" text_color="dark"][ux_text]<h2>قاب مناسب را پیدا کن.</h2><p>مدل گوشی‌ات را با مشخصات محصول بسنج.</p>[/ux_text][button text="دیدن قاب‌ها" link="/product-category/phone-cases/" color="primary"][/text_box][/ux_banner][/col][/row][/section]';
         $promotion_block = $this->save_ux_block( 'elman-home-promotions', 'بنرهای پیشنهادی صفحه اصلی', $promotions );
         $content .= $promotion_block ? '[block id="elman-home-promotions"]' : $promotions;
         $content .= '[section label="انتخاب آگاهانه" class="elman-home-guidance" bg_color="#FDFBF7" padding="48px 0px"][row][col span="12"][title text="انتخابی که با دستگاهت سازگار باشد" tag_name="h2"][/col][/row][row columns="3"]';
         $content .= '[col span="4"][ux_text]<h3>۱. مدل دستگاهت را پیدا کن</h3><p>نام و مدل کامل گوشی یا وسیله را از تنظیمات دستگاه بررسی کن؛ شباهت نام مدل‌ها همیشه به معنی سازگاری نیست.</p>[/ux_text][/col]';
         $content .= '[col span="4"][ux_text]<h3>۲. مشخصات کالا را بخوان</h3><p>نوع درگاه، ابعاد، سازگاری و اقلام همراه را در توضیحات محصول تطبیق بده؛ اگر ابهامی بود از فرم تماس بپرس.</p>[/ux_text][/col]';
         $content .= '[col span="4"][ux_text]<h3>۳. شرایط سفارش را ببین</h3><p>هزینه و روش ارسال در مرحله‌ی تسویه‌حساب نمایش داده می‌شود. شرایط بازگشت کالا را پیش از خرید در صفحه‌ی راهنما مطالعه کن.</p>[/ux_text][/col][/row][/section]';
-        $content .= '[section label="بنر پایانی" padding="40px 0px"][ux_banner height="330px" bg="' . absint( $power ) . '" bg_size="cover" bg_pos="center"] [text_box width="45" position_x="80" position_y="50" text_align="right" bg="rgba(27,67,50,0.87)" text_color="light"][ux_text]<h2>همراه خوبت را از ائلمان پیدا کن.</h2><p>کیفیت، زیبایی و آرامش خاطر؛ همه در یک انتخاب.</p>[/ux_text][button text="شروع خرید" link="' . esc_url( $shop_url ) . '" color="white"][/text_box][/ux_banner][/section]';
+        $content .= '[section label="بنر پایانی" class="elman-home-bottom" padding="40px 0px"][ux_banner height="330px" bg="' . absint( $power ) . '" bg_size="cover" bg_pos="center"] [text_box width="45" position_x="80" position_y="50" text_align="right" text_color="dark"][ux_text]<h2>همراه خوبت را از ائلمان پیدا کن.</h2><p>لوازم موردنیازت را از فروشگاه ببین.</p>[/ux_text][button text="رفتن به فروشگاه" link="' . esc_url( $shop_url ) . '" color="primary"][/text_box][/ux_banner][/section]';
         return $content;
     }
 

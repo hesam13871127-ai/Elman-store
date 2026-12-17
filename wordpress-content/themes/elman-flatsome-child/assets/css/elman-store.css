@@ -26,6 +26,17 @@ h1, h2, h3, h4, h5, h6 { color: var(--elman-forest); }
 .woocommerce ul.products li.product a img { object-fit: cover; }
 .price, .woocommerce-Price-amount { color: var(--elman-forest) !important; }
 .woocommerce .widget_price_filter .ui-slider .ui-slider-range, .woocommerce .widget_price_filter .ui-slider .ui-slider-handle { background-color: var(--elman-green); }
+.woocommerce .widget_price_filter .price_slider_wrapper .price_slider { margin: 14px 4px 18px; }
+.woocommerce .widget_product_search form { display: flex; gap: 6px; direction: rtl; }
+.woocommerce .widget_product_search form input[type="search"] { min-width: 0; margin: 0; }
+.woocommerce .widget_product_search form button { flex: 0 0 auto; margin: 0; border-radius: 4px; }
+#shop-sidebar .widget { margin-bottom: 26px; }
+#shop-sidebar .widget-title { display: block; margin-bottom: 12px; color: var(--elman-forest); font-weight: 700; }
+#shop-sidebar .product-categories { margin: 0; list-style: none; }
+#shop-sidebar .product-categories li { margin: 0; padding: 5px 0; }
+#shop-sidebar .product-categories .children { margin: 4px 18px 0 0; border-right: 1px solid var(--elman-line); padding-right: 12px; }
+.category-filtering .filter-button { border: 1px solid var(--elman-line); border-radius: 5px; padding: 8px 12px; color: var(--elman-forest); }
+.category-filtering .filter-button:hover { background: var(--elman-cream); }
 .woocommerce-message, .woocommerce-info { border-top-color: var(--elman-green); }
 .woocommerce-message::before, .woocommerce-info::before { color: var(--elman-green); }
 .woocommerce input.input-text, .woocommerce textarea, .woocommerce select, .select2-container .select2-selection--single { border-color: var(--elman-line); border-radius: 4px; }
@@ -56,6 +67,8 @@ h1, h2, h3, h4, h5, h6 { color: var(--elman-forest); }
   .section-title-container { margin-bottom: 14px; }
   .footer-wrapper { padding-bottom: 24px; }
   .woocommerce .cart-collaterals, .woocommerce-page .cart-collaterals { width: 100%; }
+  #shop-sidebar { padding: 22px 18px; }
+  #shop-sidebar .widget { margin-bottom: 24px; }
 }
 .elman-editorial, .elman-contact-page { max-width: 960px; margin-inline: auto; line-height: 2; }
 .elman-editorial h2, .elman-contact-page h2 { margin-top: 34px; margin-bottom: 12px; color: var(--elman-forest); }
@@ -77,9 +90,20 @@ h1, h2, h3, h4, h5, h6 { color: var(--elman-forest); }
 
 /* Refined Flatsome storefront surfaces; content remains editable in UX Builder. */
 .elman-home-hero .banner { overflow: hidden; }
-.elman-home-hero .text-box { max-width: min(520px, 90%); border: 1px solid rgba(27,67,50,.08); box-shadow: 0 14px 42px rgba(28,25,23,.12); backdrop-filter: blur(8px); }
+/* Copy sits directly on the artwork without the former boxed panel; UX Builder controls its content and position. */
+.elman-home-hero .text-box,
+.elman-home-promotions .text-box,
+.elman-home-bottom .text-box { max-width: min(520px, 90%); background: transparent !important; box-shadow: none !important; }
 .elman-home-hero .text-box h1 { margin: 8px 0 12px; font-size: clamp(28px, 3.2vw, 46px); line-height: 1.45; }
 .elman-home-hero .text-box p { line-height: 1.9; }
+.elman-home-hero .text-box h1,
+.elman-home-hero .text-box p,
+.elman-home-promotions .text-box h2,
+.elman-home-promotions .text-box p,
+.elman-home-bottom .text-box h2,
+.elman-home-bottom .text-box p { text-shadow: 0 1px 10px rgba(255,255,255,.52); }
+.elman-home-promotions .text-box h2,
+.elman-home-bottom .text-box h2 { font-size: clamp(20px, 2.4vw, 30px); line-height: 1.55; }
 .elman-home-guidance .col-inner { height: 100%; padding: 20px; border: 1px solid var(--elman-line); border-radius: 10px; background: #fff; }
 .elman-home-guidance h3 { margin-bottom: 8px; font-size: 17px; }
 .elman-home-guidance p { margin-bottom: 0; color: var(--elman-muted); line-height: 1.9; }
@@ -94,11 +118,24 @@ h1, h2, h3, h4, h5, h6 { color: var(--elman-forest); }
   .elman-home-hero .text-box { width: min(82%, 500px) !important; }
 }
 @media (max-width: 549px) {
-  .elman-home-hero .banner { min-height: 330px; }
-  .elman-home-hero .banner-bg { background-position: 42% center !important; }
-  .elman-home-hero .text-box { left: 50% !important; right: auto !important; top: 50% !important; width: 88% !important; max-width: none; transform: translate(-50%, -50%) !important; padding: 16px !important; }
-  .elman-home-hero .text-box h1 { font-size: 25px; line-height: 1.55; }
-  .elman-home-hero .text-box p { font-size: 13px; }
+  .elman-home-hero .banner { min-height: 350px; }
+  .elman-home-promotions .banner,
+  .elman-home-bottom .banner { min-height: 300px; }
+  .elman-home-hero .banner-bg img.bg,
+  .elman-home-promotions .banner-bg img.bg,
+  .elman-home-bottom .banner-bg img.bg { object-position: 72% center !important; }
+  .elman-home-hero .text-box,
+  .elman-home-promotions .text-box,
+  .elman-home-bottom .text-box { left: 50% !important; right: auto !important; top: 50% !important; width: 88% !important; max-width: none; transform: translate(-50%, -50%) !important; padding: 0 !important; }
+  .elman-home-hero .text-box h1 { font-size: 24px; line-height: 1.5; }
+  .elman-home-hero .text-box p { font-size: 13px; line-height: 1.8; }
+  .elman-home-promotions .text-box h2,
+  .elman-home-bottom .text-box h2 { font-size: 22px; }
+  .elman-home-promotions .text-box p,
+  .elman-home-bottom .text-box p { font-size: 13px; line-height: 1.8; }
+  .elman-home-hero .text-box .button,
+  .elman-home-promotions .text-box .button,
+  .elman-home-bottom .text-box .button { margin-top: 8px; font-size: 12px; }
   .elman-home-guidance .col-inner { padding: 16px; }
   .elman-editorial, .elman-contact-page { padding: 20px 16px; }
 }

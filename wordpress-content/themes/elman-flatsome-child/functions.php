@@ -14,9 +14,10 @@ add_action( 'wp_enqueue_scripts', function () {
 }, 30 );
 
 add_action( 'after_switch_theme', function () {
-    // Start with a full-width shop so a fresh install never renders Flatsome's empty-sidebar hint.
+    // Start with full-width pages and Flatsome's shop filter column; the setup plugin populates it.
     set_theme_mod( 'pages_template', 'blank' );
-    set_theme_mod( 'category_sidebar', 'none' );
+    set_theme_mod( 'category_sidebar', 'left-sidebar' );
+    set_theme_mod( 'category_filter_text', 'فیلتر محصولات' );
     set_theme_mod( 'product_layout', 'no-sidebar' );
     set_theme_mod( 'blog_layout', 'no-sidebar' );
     set_theme_mod( 'blog_post_layout', 'no-sidebar' );
