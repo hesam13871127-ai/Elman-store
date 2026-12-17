@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Elman Store Setup
  * Description: ساخت فروشگاه نمونه ائلمان برای WooCommerce و Flatsome؛ ایجاد دسته‌ها، محصولات نمونه، صفحات، تصاویر و صفحه اصلی قابل ویرایش با UX Builder.
- * Version: 1.7.0
+ * Version: 1.7.1
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -12,7 +12,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class Elman_Store_Setup {
-    const VERSION = '1.7.0';
+    const VERSION = '1.7.1';
     private static $instance;
     private $attachments = array();
     private $reset_seed_content = false;
@@ -102,14 +102,19 @@ final class Elman_Store_Setup {
     }
 
     public function maybe_assign_native_footer_block() {
-        if ( ! current_user_can( 'manage_options' ) || 'flatsome' !== get_template() || get_option( 'elman_footer_block_migration_version' ) ) { return; }
+        if ( ! current_user_can( 'manage_options' ) || 'flatsome' !== get_template() || '2' === get_option( 'elman_footer_block_migration_version' ) ) { return; }
         if ( ! post_type_exists( 'blocks' ) ) { return; }
         $footer = get_page_by_path( 'elman-footer', OBJECT, 'blocks' );
+        if ( ! $footer ) {
+            // Create only when missing; setup_footer_block preserves the content of any existing edited block.
+            $this->setup_footer_block( array(), absint( get_theme_mod( 'custom_logo' ) ) );
+            $footer = get_page_by_path( 'elman-footer', OBJECT, 'blocks' );
+        }
         if ( ! $footer ) { return; }
 
-        // Use the Elman footer in Flatsome's native footer-block selector only when no other block is selected.
-        if ( ! get_theme_mod( 'footer_block' ) ) { set_theme_mod( 'footer_block', 'elman-footer' ); }
-        update_option( 'elman_footer_block_migration_version', '1', false );
+        // Restore the requested green Elman footer in Flatsome's native selector without rewriting its UX Block content.
+        set_theme_mod( 'footer_block', 'elman-footer' );
+        update_option( 'elman_footer_block_migration_version', '2', false );
     }
 
     private function apply_full_width_layout() {

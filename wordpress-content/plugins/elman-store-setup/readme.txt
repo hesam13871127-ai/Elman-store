@@ -3,7 +3,7 @@ Contributors: elmanstore
 Requires at least: 6.5
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 1.7.0
+Stable tag: 1.7.1
 
 WooCommerce store setup for the Elman Store Flatsome child theme. Requires WooCommerce and the active Persian Flatsome parent theme (UX Blocks post type). Existing installs receive one-time migrations for the catalog filter widgets, visible shop sidebar, native Flatsome footer block and full-width page layout.
 
