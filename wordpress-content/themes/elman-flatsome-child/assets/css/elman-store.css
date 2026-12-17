@@ -89,7 +89,9 @@ h1, h2, h3, h4, h5, h6 { color: var(--elman-forest); }
 @media (max-width: 549px) { .elman-contact-form { padding: 16px; } .elman-contact-fields { grid-template-columns: 1fr; gap: 0; } .elman-contact-message { grid-column: auto; } }
 
 /* Refined Flatsome storefront surfaces; content remains editable in UX Builder. */
-.elman-home-hero .banner { overflow: hidden; }
+.elman-home-hero .banner { overflow: hidden; border-radius: 12px; }
+.home .banner { overflow: hidden; border-radius: 12px; }
+body.single-product .product-gallery img { border-radius: 10px; }
 /* Force legacy and new UX Builder banner copy to sit directly on the artwork; content/placement remain editable. */
 .home .banner .text-box,
 .elman-home-hero .text-box,
@@ -124,23 +126,19 @@ h1, h2, h3, h4, h5, h6 { color: var(--elman-forest); }
   .elman-home-hero .text-box { width: min(82%, 500px) !important; }
 }
 @media (max-width: 549px) {
-  .elman-home-hero .banner { min-height: 350px; }
-  .elman-home-promotions .banner,
-  .elman-home-bottom .banner { min-height: 300px; }
-  body.home .banner .banner-bg img.bg { object-position: 72% center !important; }
-  body.home .banner .text-box,
-  .elman-home-hero .text-box,
-  .elman-home-promotions .text-box,
-  .elman-home-bottom .text-box { left: 50% !important; right: auto !important; top: 50% !important; width: 88% !important; max-width: none; transform: translate(-50%, -50%) !important; padding: 0 !important; }
+  /* Scale the image band with viewport width, then place copy below it so the full artwork is visible. */
+  body.home .banner { height: auto !important; min-height: 0 !important; padding-top: calc(56.25vw + 125px) !important; }
+  body.home .elman-home-hero .banner { padding-top: calc(56.25vw + 220px) !important; }
+  body.home .banner .banner-bg img.bg { object-fit: contain !important; object-position: center top !important; background-color: var(--elman-cream); }
+  body.home .banner .text-box { left: 50% !important; right: auto !important; top: calc(56.25vw + 75px) !important; width: 90% !important; max-width: none; transform: translate(-50%, -50%) !important; padding: 0 !important; }
+  body.home .elman-home-hero .text-box { top: calc(56.25vw + 130px) !important; }
   .elman-home-hero .text-box h1 { font-size: 24px; line-height: 1.5; }
   .elman-home-hero .text-box p { font-size: 13px; line-height: 1.8; }
   .elman-home-promotions .text-box h2,
   .elman-home-bottom .text-box h2 { font-size: 22px; }
   .elman-home-promotions .text-box p,
   .elman-home-bottom .text-box p { font-size: 13px; line-height: 1.8; }
-  .elman-home-hero .text-box .button,
-  .elman-home-promotions .text-box .button,
-  .elman-home-bottom .text-box .button { margin-top: 8px; font-size: 12px; }
+  body.home .banner .text-box .button { margin-top: 8px; font-size: 12px; }
   .elman-home-guidance .col-inner { padding: 16px; }
   .elman-editorial, .elman-contact-page { padding: 20px 16px; }
 }
