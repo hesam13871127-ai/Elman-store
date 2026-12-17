@@ -57,3 +57,20 @@ h1, h2, h3, h4, h5, h6 { color: var(--elman-forest); }
   .footer-wrapper { padding-bottom: 24px; }
   .woocommerce .cart-collaterals, .woocommerce-page .cart-collaterals { width: 100%; }
 }
+.elman-editorial, .elman-contact-page { max-width: 960px; margin-inline: auto; line-height: 2; }
+.elman-editorial h2, .elman-contact-page h2 { margin-top: 34px; margin-bottom: 12px; color: var(--elman-forest); }
+.elman-editorial .lead, .elman-contact-page .lead { color: var(--elman-forest); font-size: 1.2em; font-weight: 600; }
+.elman-editorial li, .elman-contact-page li { margin-bottom: 8px; }
+.elman-contact-form { margin: 24px 0 32px; padding: 24px; border: 1px solid var(--elman-line); border-radius: 10px; background: #fff; }
+.elman-contact-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+.elman-contact-fields p { margin: 0 0 12px; }
+.elman-contact-fields label { display: block; margin-bottom: 6px; font-weight: 600; color: var(--elman-forest); }
+.elman-contact-fields input, .elman-contact-fields textarea { width: 100%; border: 1px solid var(--elman-line); border-radius: 4px; padding: 10px 12px; background: var(--elman-paper); }
+.elman-contact-fields input:focus, .elman-contact-fields textarea:focus { outline: 2px solid rgba(82,183,136,.3); border-color: var(--elman-green); }
+.elman-contact-message { grid-column: 1 / -1; }
+.elman-contact-privacy { margin: 12px 0 0; color: var(--elman-muted); font-size: 12px; }
+.elman-contact-notice { margin: 16px 0; padding: 12px 16px; border-radius: 5px; }
+.elman-contact-notice.is-success { background: #edf6ef; color: var(--elman-forest); }
+.elman-contact-notice.is-error { background: #fff0ec; color: #8a3427; }
+.elman-contact-trap { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0,0,0,0) !important; white-space: nowrap !important; border: 0 !important; }
+@media (max-width: 549px) { .elman-contact-form { padding: 16px; } .elman-contact-fields { grid-template-columns: 1fr; gap: 0; } .elman-contact-message { grid-column: auto; } }

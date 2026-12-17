@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Elman Store Setup
  * Description: ساخت فروشگاه نمونه ائلمان برای WooCommerce و Flatsome؛ ایجاد دسته‌ها، محصولات نمونه، صفحات، تصاویر و صفحه اصلی قابل ویرایش با UX Builder.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -12,7 +12,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class Elman_Store_Setup {
-    const VERSION = '1.1.0';
+    const VERSION = '1.2.0';
     private static $instance;
     private $attachments = array();
 
@@ -26,6 +26,9 @@ final class Elman_Store_Setup {
         add_action( 'admin_init', array( $this, 'maybe_auto_setup' ), 20 );
         add_action( 'admin_menu', array( $this, 'admin_menu' ), 80 );
         add_action( 'admin_post_elman_store_setup', array( $this, 'handle_setup' ) );
+        add_shortcode( 'elman_contact_form', array( $this, 'render_contact_form' ) );
+        add_action( 'admin_post_elman_contact_submit', array( $this, 'handle_contact_submit' ) );
+        add_action( 'admin_post_nopriv_elman_contact_submit', array( $this, 'handle_contact_submit' ) );
     }
 
     public function activate() {
@@ -43,6 +46,60 @@ final class Elman_Store_Setup {
         set_transient( 'elman_store_setup_auto_notice', 1, 60 );
     }
 
+    public function render_contact_form() {
+        $status = isset( $_GET['elman_contact'] ) ? sanitize_key( wp_unslash( $_GET['elman_contact'] ) ) : '';
+        $notice = '';
+        if ( 'sent' === $status ) { $notice = '<div class="elman-contact-notice is-success" role="status">پیام شما ثبت شد. در صورت فعال‌بودن ارسال ایمیل سایت، پاسخ به نشانی واردشده فرستاده می‌شود.</div>'; }
+        elseif ( 'error' === $status ) { $notice = '<div class="elman-contact-notice is-error" role="alert">ارسال پیام انجام نشد. لطفاً اطلاعات را بررسی کنید و دوباره تلاش کنید.</div>'; }
+        ob_start();
+        echo $notice; // Escaped fixed strings above.
+        ?>
+        <form class="elman-contact-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+            <input type="hidden" name="action" value="elman_contact_submit">
+            <?php wp_nonce_field( 'elman_contact_form', '_wpnonce', true, true ); ?>
+            <p class="elman-contact-trap" aria-hidden="true"><label>وب‌سایت<input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
+            <div class="elman-contact-fields">
+                <p><label for="elman-contact-name">نام شما <span aria-hidden="true">*</span></label><input id="elman-contact-name" name="name" type="text" autocomplete="name" maxlength="120" required></p>
+                <p><label for="elman-contact-email">ایمیل برای پاسخ <span aria-hidden="true">*</span></label><input id="elman-contact-email" name="email" type="email" autocomplete="email" maxlength="190" required></p>
+                <p><label for="elman-contact-order">شماره سفارش (اختیاری)</label><input id="elman-contact-order" name="order_ref" type="text" maxlength="60"></p>
+                <p><label for="elman-contact-subject">موضوع <span aria-hidden="true">*</span></label><input id="elman-contact-subject" name="subject" type="text" maxlength="160" required></p>
+                <p class="elman-contact-message"><label for="elman-contact-message">پیام شما <span aria-hidden="true">*</span></label><textarea id="elman-contact-message" name="message" rows="6" maxlength="5000" required></textarea></p>
+            </div>
+            <button class="button primary" type="submit">ارسال پیام</button>
+            <p class="elman-contact-privacy">اطلاعات این فرم فقط برای پاسخ‌گویی به درخواست شما به نشانی ایمیل مدیر سایت ارسال می‌شود. اطلاعات بانکی یا رمز عبور را در پیام ننویسید.</p>
+        </form>
+        <?php
+        return ob_get_clean();
+    }
+
+    public function handle_contact_submit() {
+        $referer = wp_get_referer();
+        $return_url = $referer ? $referer : home_url( '/contact/' );
+        $nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
+        if ( ! $nonce || ! wp_verify_nonce( $nonce, 'elman_contact_form' ) ) {
+            wp_safe_redirect( add_query_arg( 'elman_contact', 'error', $return_url ) );
+            exit;
+        }
+        // A honeypot catches simple automated spam without exposing customer data to a third party.
+        if ( ! empty( $_POST['website'] ) ) {
+            wp_safe_redirect( add_query_arg( 'elman_contact', 'sent', $return_url ) );
+            exit;
+        }
+        $name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+        $email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+        $subject = isset( $_POST['subject'] ) ? sanitize_text_field( wp_unslash( $_POST['subject'] ) ) : '';
+        $order_ref = isset( $_POST['order_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['order_ref'] ) ) : '';
+        $message = isset( $_POST['message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['message'] ) ) : '';
+        if ( '' === $name || ! is_email( $email ) || '' === $subject || '' === $message ) {
+            wp_safe_redirect( add_query_arg( 'elman_contact', 'error', $return_url ) );
+            exit;
+        }
+        $body = "نام: {$name}\nایمیل پاسخ: {$email}\nشماره سفارش: {$order_ref}\n\nپیام:\n{$message}";
+        $sent = wp_mail( get_option( 'admin_email' ), 'پیام تازه از فروشگاه ائلمان: ' . $subject, $body, array( 'Content-Type: text/plain; charset=UTF-8', 'Reply-To: ' . $email ) );
+        wp_safe_redirect( add_query_arg( 'elman_contact', $sent ? 'sent' : 'error', $return_url ) );
+        exit;
+    }
+
     public function admin_menu() {
         add_submenu_page( 'woocommerce', 'راه‌اندازی ائلمان استور', 'راه‌اندازی ائلمان', 'manage_woocommerce', 'elman-store-setup', array( $this, 'render_admin_page' ) );
     }
@@ -54,7 +111,7 @@ final class Elman_Store_Setup {
         ?>
         <div class="wrap" dir="rtl" style="max-width:900px">
             <h1>راه‌اندازی فروشگاه ائلمان استور</h1>
-            <p>این ابزار دسته‌بندی‌ها، ۸ محصول نمونه با تصویر، صفحات اصلی فروشگاه، منو و محتوای قابل ویرایش UX Builder را می‌سازد. اجرای دوباره، محصولات و صفحات همین بسته را به‌روزرسانی می‌کند و مورد تکراری نمی‌سازد.</p>
+            <p>این ابزار ۸ دسته و ۸ محصول نمونه با تصویر، صفحات فروشگاه، درباره‌ما و تماسِ کامل، منوی چندسطحی برای همه‌ی صفحات، فرم تماس ایمیلی، تنظیم هدر و فوتر Flatsome و سکشن‌های قابل‌ویرایش UX Builder را می‌سازد. اجرای دوباره، محتوای seed همین بسته را به‌روزرسانی می‌کند.</p>
             <?php if ( isset( $_GET['elman_setup'] ) && 'done' === sanitize_key( $_GET['elman_setup'] ) ) : ?>
                 <div class="notice notice-success is-dismissible"><p>فروشگاه ائلمان با موفقیت آماده شد. پیش از فروش واقعی، نشانی و اطلاعات تماس، درگاه پرداخت، روش‌های ارسال، مالیات و سیاست‌های فروشگاه را بررسی کنید.</p></div>
             <?php elseif ( get_transient( 'elman_store_setup_auto_notice' ) ) : delete_transient( 'elman_store_setup_auto_notice' ); ?>
@@ -158,13 +215,13 @@ final class Elman_Store_Setup {
         $page_ids['cart'] = $this->woo_page( 'سبد خرید', 'cart', '[woocommerce_cart]' );
         $page_ids['checkout'] = $this->woo_page( 'تسویه حساب', 'checkout', '[woocommerce_checkout]' );
         $page_ids['myaccount'] = $this->woo_page( 'حساب کاربری', 'my-account', '[woocommerce_my_account]' );
-        $page_ids['about'] = $this->page( 'درباره ائلمان', 'about-elman', '<h2>انتخابی برای هر روز</h2><p>ائلمان استور با یک هدف شکل گرفت: انتخاب لوازم جانبی موبایل را ساده‌تر، مطمئن‌تر و خوشایندتر کند. ما کالاهای کاربردی و خوش‌ساخت را با توضیحات روشن و پشتیبانی همراه ارائه می‌کنیم.</p><p>کیفیت، اصالت و احترام به انتخاب مشتری، معیار ما در هر سفارش است.</p>' );
-        $page_ids['contact'] = $this->page( 'تماس با ما', 'contact', '<h2>پشتیبانی ائلمان</h2><p>برای راهنمایی در انتخاب محصول یا پیگیری سفارش با ما در تماس باشید.</p><p>راه‌های تماس فروشگاه پس از راه‌اندازی و دریافت اطلاعات مالک در این بخش ثبت می‌شود.</p><p>ساعات پاسخ‌گویی پیشنهادی: هر روز، ۹ تا ۲۱</p>' );
+        $page_ids['about'] = $this->page( 'درباره ما', 'about-elman', $this->about_content( $page_ids ) );
+        $page_ids['contact'] = $this->page( 'تماس با ما', 'contact', $this->contact_content() );
         $page_ids['terms'] = $this->page( 'قوانین و مقررات', 'terms', '<h2>قوانین و مقررات فروشگاه</h2><p>این صفحه متن نمونه است و پیش از انتشار باید با شرایط واقعی فروش، پرداخت، ارسال، مرجوعی و الزامات قانونی کسب‌وکار تکمیل و بازبینی شود.</p><h3>ثبت سفارش و پرداخت</h3><p>جزئیات نهایی پس از انتخاب درگاه پرداخت و روش‌های ارسال در این بخش درج شود.</p><h3>بازگشت کالا</h3><p>شرایط، مهلت و استثناهای مرجوعی را مطابق مقررات جاری و رویه‌ی فروشگاه اضافه کنید.</p>' );
         $page_ids['privacy'] = $this->page( 'حریم خصوصی', 'privacy-policy', '<h2>حریم خصوصی</h2><p>این متن نمونه است. پیش از فعال‌سازی فروش واقعی، انواع داده‌های جمع‌آوری‌شده، کوکی‌ها، ابزارهای پرداخت/ارسال، مبنای پردازش، مدت نگهداری و راه تماس مسئول حریم خصوصی را مطابق رویه‌ی واقعی فروشگاه تکمیل کنید.</p>' );
         $page_ids['returns'] = $this->page( 'راهنمای ارسال و مرجوعی', 'shipping-returns', '<h2>ارسال و مرجوعی</h2><p>هزینه و زمان ارسال در صفحه‌ی تسویه‌حساب محاسبه می‌شود. اطلاعات مناطق تحت پوشش، زمان‌های تحویل، شرایط بررسی کالا و روند بازگشت وجه باید پیش از انتشار با رویه‌ی واقعی فروشگاه جایگزین شود.</p>' );
         $page_ids['faq'] = $this->page( 'سوالات متداول', 'faq', '<h2>پاسخ به پرسش‌های شما</h2><h3>چطور از سازگاری محصول با دستگاه مطمئن شوم؟</h3><p>مدل دقیق دستگاه را با مشخصات محصول تطبیق دهید یا پیش از سفارش با پشتیبانی فروشگاه هماهنگ کنید.</p><h3>سفارش چه زمانی ارسال می‌شود؟</h3><p>زمان‌بندی و روش تحویل باید مطابق رویه‌ی واقعی فروشگاه تکمیل شود.</p><h3>شرایط بازگشت کالا چیست؟</h3><p>جزئیات شرایط مرجوعی نمونه است و باید با سیاست فروشگاه و مقررات جاری جایگزین شود.</p>' );
-        $page_ids['home'] = $this->page( 'خانه', 'home', $this->homepage_content() );
+        $page_ids['home'] = $this->page( 'خانه', 'home', $this->homepage_content( $page_ids ) );
         update_option( 'show_on_front', 'page' );
         update_option( 'page_on_front', $page_ids['home'] );
         update_option( 'woocommerce_shop_page_id', $page_ids['shop'] );
@@ -189,6 +246,34 @@ final class Elman_Store_Setup {
         $this->setup_footer_block( $page_ids, $white_logo_id ? $white_logo_id : $logo_id );
         $this->setup_shipping();
         flush_rewrite_rules();
+    }
+
+    private function about_content( $pages ) {
+        return '<section class="elman-editorial"><p class="lead">ائلمان استور برای یک انتخاب ساده‌تر شکل گرفته است: پیدا کردن لوازم جانبی مناسب، با توضیح روشن و تجربه‌ی خریدی که از ابتدا تا دریافت سفارش قابل‌پیگیری باشد.</p>
+        <h2>فروشگاهی برای نیازهای روزمره‌ی موبایل</h2>
+        <p>گوشی و ابزارهای دیجیتال هر روز همراه ما هستند؛ از مسیر رفت‌وآمد و کار تا ثبت لحظه‌های شخصی. قاب، محافظ صفحه، شارژر، کابل، هندزفری و لوازم همراه، جزئیات کوچکی‌اند که می‌توانند استفاده‌ی روزانه را امن‌تر و راحت‌تر کنند. ائلمان استور این دسته‌ها را در یک فروشگاه منظم کنار هم می‌آورد تا به‌جای جست‌وجوی پراکنده، بتوانید نیازتان را پیدا کنید و گزینه‌ها را با حوصله بررسی کنید.</p>
+        <h2>انتخاب آگاهانه، نه خرید عجولانه</h2>
+        <p>هر دستگاه و هر شیوه‌ی استفاده با دیگری فرق دارد. به همین دلیل، صفحه‌ی هر محصول باید تا جای ممکن مشخصات، سازگاری، کاربرد و نکته‌های مهم پیش از خرید را روشن کند. پیشنهاد می‌کنیم پیش از ثبت سفارش، مدل دقیق گوشی یا وسیله‌ی خود را با عنوان و توضیحات محصول تطبیق دهید. اگر درباره‌ی سازگاری، نوع درگاه، اندازه یا کاربرد محصول پرسشی دارید، از فرم تماس همین سایت استفاده کنید و مدل دستگاه را در پیام بنویسید.</p>
+        <h2>چه چیزهایی برای ما اهمیت دارد؟</h2>
+        <ul><li><strong>شفافیت:</strong> قیمت، مشخصات و شرایط سفارش باید پیش از پرداخت قابل‌مشاهده باشد.</li><li><strong>کاربردپذیری:</strong> محصول باید برای نیاز واقعی مشتری انتخاب شود، نه فقط ظاهر یا تبلیغ.</li><li><strong>پاسخ‌گویی:</strong> پرسش درباره‌ی انتخاب محصول یا پیگیری سفارش باید مسیر مشخصی برای رسیدگی داشته باشد.</li><li><strong>بهبود پیوسته:</strong> توضیحات و فرایندهای فروشگاه با بازخورد مشتریان و تغییر نیازها به‌روز می‌شوند.</li></ul>
+        <h2>از مرور محصولات تا پیگیری سفارش</h2>
+        <p>در فروشگاه می‌توانید دسته‌بندی‌ها را مرور کنید، محصولات را مقایسه کنید و کالای انتخابی را به سبد خرید بیفزایید. شرایط پرداخت، هزینه‌ی ارسال و اطلاعات تحویل باید پیش از نهایی‌کردن خرید در صفحه‌ی تسویه‌حساب نمایش داده شود. پس از ثبت سفارش، شماره‌ی سفارش را نگه دارید تا در صورت نیاز، پیگیری دقیق‌تری انجام شود. راهنمای ارسال و مرجوعی و قوانین فروشگاه نیز از فوتر در دسترس است.</p>
+        <h2>ائلمان در مسیر اعتماد</h2>
+        <p>اعتماد با یک ادعا ساخته نمی‌شود؛ با اطلاعات روشن، تجربه‌ی منصفانه و پیگیری مسئولانه شکل می‌گیرد. به همین خاطر، جزئیات مربوط به اصالت کالا، گارانتی، روش‌های ارسال و مهلت بازگشت باید برای هر محصول و هر سفارش دقیق و مطابق واقعیت درج شود. ما از شما دعوت می‌کنیم پیش از خرید این اطلاعات را بخوانید و اگر نکته‌ای مبهم بود، از راه تماس با ما بپرسید.</p>
+        <p>برای دیدن محصولات، به <a href="' . esc_url( ! empty( $pages['shop'] ) ? get_permalink( $pages['shop'] ) : home_url( '/shop/' ) ) . '">فروشگاه ائلمان</a> بروید؛ برای پرسش یا پیگیری سفارش نیز <a href="' . esc_url( home_url( '/contact/' ) ) . '">با ما تماس بگیرید</a>.</p></section>';
+    }
+
+    private function contact_content() {
+        return '<section class="elman-contact-page"><p class="lead">برای انتخاب محصول، بررسی سازگاری با دستگاه، پرسش درباره‌ی سفارش یا اعلام بازخورد، از فرم زیر برای ارتباط با ائلمان استور استفاده کنید.</p>
+        <h2>چطور سریع‌تر راهنمایی بگیریم؟</h2>
+        <p>برای پرسش درباره‌ی محصول، نام کالا و مدل دقیق گوشی یا دستگاه خود را بنویسید. برای پیگیری سفارش، شماره‌ی سفارش را در کادر مربوط وارد کنید و موضوع را کوتاه و روشن توضیح دهید. این اطلاعات کمک می‌کند درخواست شما به‌درستی بررسی شود. لطفاً شماره‌ی کامل کارت بانکی، رمز پویا، رمز حساب کاربری یا اطلاعات محرمانه را در پیام ارسال نکنید.</p>
+        <h2>چه درخواست‌هایی را می‌توانید بفرستید؟</h2>
+        <ul><li>پرسش درباره‌ی مدل، اندازه یا سازگاری محصول</li><li>راهنمایی پیش از خرید یا مقایسه‌ی دو محصول</li><li>پیگیری وضعیت سفارش، ارسال یا دریافت کالا</li><li>گزارش مشکل پس از دریافت سفارش یا درخواست راهنمایی درباره‌ی مرجوعی</li><li>پیشنهاد برای بهترشدن محصولات و تجربه‌ی فروشگاه</li></ul>
+        <h2>فرم ارتباط با پشتیبانی</h2>
+        <p>پیام شما به نشانی ایمیل مدیر سایت ارسال می‌شود. تحویل ایمیل به تنظیمات ارسال ایمیل هاست وابسته است؛ اگر پاسخ دریافت نکردید، مدیر فروشگاه باید تنظیمات ایمیل یا راه ارتباطی مستقیم را در همین صفحه تکمیل کند.</p>
+        [elman_contact_form]
+        <h2>پیش از ارسال پیام</h2>
+        <p>راهنمای <a href="' . esc_url( home_url( '/faq/' ) ) . '">سوالات متداول</a> و صفحه‌ی <a href="' . esc_url( home_url( '/shipping-returns/' ) ) . '">ارسال و مرجوعی</a> را هم ببینید؛ شاید پاسخ پرسش شما همان‌جا باشد. برای پیگیری، ایمیلی را وارد کنید که به آن دسترسی دارید و پس از ارسال موفق فرم، صندوق ورودی و پوشه‌ی هرزنامه را بررسی کنید.</p></section>';
     }
 
     private function page( $title, $slug, $content ) {
@@ -233,21 +318,56 @@ final class Elman_Store_Setup {
     private function setup_menus( $pages ) {
         $menu_name = 'منوی اصلی ائلمان';
         $menu = wp_get_nav_menu_object( $menu_name );
-        $menu_id = $menu ? (int) $menu->term_id : (int) wp_create_nav_menu( $menu_name );
-        if ( ! $menu_id || is_wp_error( $menu_id ) ) { return; }
-        $existing = wp_get_nav_menu_items( $menu_id );
-        $existing_slugs = array();
-        if ( $existing ) { foreach ( $existing as $item ) { $existing_slugs[] = $item->url; } }
-        $links = array(
-            array( 'title' => 'خانه', 'url' => home_url( '/' ) ),
-            array( 'title' => 'فروشگاه', 'url' => get_permalink( $pages['shop'] ) ),
-            array( 'title' => 'درباره ائلمان', 'url' => get_permalink( $pages['about'] ) ),
-            array( 'title' => 'تماس با ما', 'url' => get_permalink( $pages['contact'] ) ),
-        );
-        foreach ( $links as $link ) {
-            if ( in_array( $link['url'], $existing_slugs, true ) ) { continue; }
-            wp_update_nav_menu_item( $menu_id, 0, array( 'menu-item-title' => $link['title'], 'menu-item-url' => $link['url'], 'menu-item-status' => 'publish', 'menu-item-type' => 'custom' ) );
+        if ( $menu ) { $menu_id = (int) $menu->term_id; }
+        else {
+            $created = wp_create_nav_menu( $menu_name );
+            if ( is_wp_error( $created ) ) { return; }
+            $menu_id = (int) $created;
         }
+        if ( ! $menu_id ) { return; }
+
+        // Rebuild only this package-owned menu so every generated page has a direct menu destination.
+        $old_items = wp_get_nav_menu_items( $menu_id );
+        if ( $old_items ) { foreach ( $old_items as $old_item ) { wp_delete_post( $old_item->ID, true ); } }
+        $ids = array();
+        $add_page = function ( $key, $title, $parent_key = '' ) use ( $menu_id, $pages, &$ids ) {
+            if ( empty( $pages[ $key ] ) ) { return 0; }
+            $parent_id = $parent_key && ! empty( $ids[ $parent_key ] ) ? $ids[ $parent_key ] : 0;
+            $item_id = wp_update_nav_menu_item( $menu_id, 0, array(
+                'menu-item-title' => $title,
+                'menu-item-object' => 'page',
+                'menu-item-object-id' => (int) $pages[ $key ],
+                'menu-item-type' => 'post_type',
+                'menu-item-status' => 'publish',
+                'menu-item-parent-id' => $parent_id,
+            ) );
+            if ( ! is_wp_error( $item_id ) ) { $ids[ $key ] = (int) $item_id; return (int) $item_id; }
+            return 0;
+        };
+        $add_page( 'home', 'خانه' );
+        $shop_item = $add_page( 'shop', 'فروشگاه' );
+        foreach ( $this->categories() as $category ) {
+            $term = get_term_by( 'slug', $category['slug'], 'product_cat' );
+            if ( ! $term || ! $shop_item ) { continue; }
+            wp_update_nav_menu_item( $menu_id, 0, array(
+                'menu-item-title' => $category['name'],
+                'menu-item-object' => 'product_cat',
+                'menu-item-object-id' => (int) $term->term_id,
+                'menu-item-type' => 'taxonomy',
+                'menu-item-status' => 'publish',
+                'menu-item-parent-id' => $shop_item,
+            ) );
+        }
+        $add_page( 'about', 'درباره ما' );
+        $add_page( 'contact', 'تماس با ما' );
+        $faq_item = $add_page( 'faq', 'سوالات متداول' );
+        $add_page( 'terms', 'قوانین و مقررات', 'faq' );
+        $add_page( 'privacy', 'حریم خصوصی', 'faq' );
+        $add_page( 'returns', 'ارسال و مرجوعی', 'faq' );
+        $account_item = $add_page( 'myaccount', 'حساب کاربری' );
+        $add_page( 'cart', 'سبد خرید', 'myaccount' );
+        $add_page( 'checkout', 'تسویه‌حساب', 'myaccount' );
+
         $locations = get_theme_mod( 'nav_menu_locations', array() );
         $locations['primary'] = $menu_id;
         $locations['elman_footer'] = $menu_id;
@@ -274,10 +394,13 @@ final class Elman_Store_Setup {
         $returns_url = ! empty( $pages['returns'] ) ? get_permalink( $pages['returns'] ) : home_url( '/shipping-returns/' );
         $privacy_url = ! empty( $pages['privacy'] ) ? get_permalink( $pages['privacy'] ) : home_url( '/privacy-policy/' );
         $faq_url = ! empty( $pages['faq'] ) ? get_permalink( $pages['faq'] ) : home_url( '/faq/' );
+        $cart_url = ! empty( $pages['cart'] ) ? get_permalink( $pages['cart'] ) : home_url( '/cart/' );
+        $checkout_url = ! empty( $pages['checkout'] ) ? get_permalink( $pages['checkout'] ) : home_url( '/checkout/' );
+        $account_url = ! empty( $pages['myaccount'] ) ? get_permalink( $pages['myaccount'] ) : home_url( '/my-account/' );
         $logo_html = $logo_url ? '<p><a href="' . esc_url( $home_url ) . '"><img src="' . esc_url( $logo_url ) . '" alt="ائلمان استور" width="190" height="40"></a></p>' : '<h3>ائلمان استور</h3>';
         $content  = '[section label="پابرگ ائلمان استور" bg_color="#173A2C" padding="42px 0px 24px"][row columns="4"]';
         $content .= '[col span="3"][ux_text text_color="light"]' . $logo_html . '<p>لوازم جانبی موبایل باکیفیت، اصیل و به‌روز؛ انتخابی مطمئن برای هر روز.</p>[/ux_text][/col]';
-        $content .= '[col span="3"][ux_text text_color="light"]<h3>دسترسی سریع</h3><p><a href="' . esc_url( $home_url ) . '">خانه</a></p><p><a href="' . esc_url( $shop_url ) . '">فروشگاه</a></p><p><a href="' . esc_url( $about_url ) . '">درباره ائلمان</a></p><p><a href="' . esc_url( $contact_url ) . '">تماس با ما</a></p><p><a href="' . esc_url( $terms_url ) . '">قوانین و مقررات</a></p><p><a href="' . esc_url( $returns_url ) . '">ارسال و مرجوعی</a></p><p><a href="' . esc_url( $privacy_url ) . '">حریم خصوصی</a></p><p><a href="' . esc_url( $faq_url ) . '">سوالات متداول</a></p>[/ux_text][/col]';
+        $content .= '[col span="3"][ux_text text_color="light"]<h3>دسترسی سریع</h3><p><a href="' . esc_url( $home_url ) . '">خانه</a></p><p><a href="' . esc_url( $shop_url ) . '">فروشگاه</a></p><p><a href="' . esc_url( $about_url ) . '">درباره ائلمان</a></p><p><a href="' . esc_url( $contact_url ) . '">تماس با ما</a></p><p><a href="' . esc_url( $account_url ) . '">حساب کاربری</a></p><p><a href="' . esc_url( $cart_url ) . '">سبد خرید</a></p><p><a href="' . esc_url( $checkout_url ) . '">تسویه‌حساب</a></p><p><a href="' . esc_url( $terms_url ) . '">قوانین و مقررات</a></p><p><a href="' . esc_url( $returns_url ) . '">ارسال و مرجوعی</a></p><p><a href="' . esc_url( $privacy_url ) . '">حریم خصوصی</a></p><p><a href="' . esc_url( $faq_url ) . '">سوالات متداول</a></p>[/ux_text][/col]';
         $content .= '[col span="3"][ux_text text_color="light"]<h3>دسته‌بندی‌ها</h3><p><a href="' . esc_url( home_url( '/product-category/phone-cases/' ) ) . '">قاب و گارد موبایل</a></p><p><a href="' . esc_url( home_url( '/product-category/screen-protectors/' ) ) . '">گلس و محافظ صفحه</a></p><p><a href="' . esc_url( home_url( '/product-category/chargers/' ) ) . '">شارژر و کابل</a></p><p><a href="' . esc_url( home_url( '/product-category/earphones/' ) ) . '">هندزفری و ایرپاد</a></p><p><a href="' . esc_url( home_url( '/product-category/power-bank/' ) ) . '">پاوربانک</a></p><p><a href="' . esc_url( home_url( '/product-category/holders-stands/' ) ) . '">هولدر و پایه</a></p><p><a href="' . esc_url( home_url( '/product-category/cables-adapters/' ) ) . '">کابل و مبدل</a></p><p><a href="' . esc_url( home_url( '/product-category/accessories/' ) ) . '">لوازم جانبی متفرقه</a></p>[/ux_text][/col]';
         $content .= '[col span="3"][ux_text text_color="light"]<h3>پشتیبانی</h3><p>راه‌های تماس و شبکه‌های اجتماعی پس از درج اطلاعات مالک در این بخش نمایش داده می‌شوند.</p><p>ساعات پاسخ‌گویی پیشنهادی: هر روز، ۹ تا ۲۱</p>[/ux_text][/col]';
         $content .= '[/row][/section]';
@@ -328,10 +451,11 @@ final class Elman_Store_Setup {
         }
     }
 
-    private function homepage_content() {
+    private function homepage_content( $pages ) {
         $case = $this->media( 'hero-case.jpg' );
         $audio = $this->media( 'hero-audio.jpg' );
         $power = $this->media( 'hero-power.jpg' );
+        $shop_url = ! empty( $pages['shop'] ) ? get_permalink( $pages['shop'] ) : home_url( '/shop/' );
         $banner_case = $this->media( 'product-case.jpg' );
         $banner_power = $this->media( 'product-powerbank.jpg' );
         $slides = '[ux_slider timer="6000" arrows="true" bullets="true"]';
@@ -370,7 +494,7 @@ final class Elman_Store_Setup {
         $content .= '[col span="4"][ux_text]<p>★★★★★</p><p>«قاب دقیقاً همون چیزی بود که دنبالش بودم؛ هم خوش‌دسته هم گوشی رو خیلی خوب پوشش می‌ده. بسته‌بندی و ارسال هم عالی بود.»</p><b>مشتری نمونه ۱</b><p>بازخورد نمایشی</p>[/ux_text][/col]';
         $content .= '[col span="4"][ux_text]<p>★★★★★</p><p>«برای انتخاب شارژر راهنمایی گرفتم و خیلی خوب جواب دادن. محصول اصل بود و زودتر از چیزی که فکر می‌کردم رسید.»</p><b>مشتری نمونه ۲</b><p>بازخورد نمایشی</p>[/ux_text][/col]';
         $content .= '[col span="4"][ux_text]<p>★★★★★</p><p>«کیفیت هندزفری عالیه و توضیحات سایت هم دقیق بود. از تجربه‌ی خرید واقعاً راضی‌ام.»</p><b>مشتری نمونه ۳</b><p>بازخورد نمایشی</p>[/ux_text][/col][/row][/section]';
-        $content .= '[section label="بنر پایانی" padding="40px 0px"][ux_banner height="330px" bg="' . absint( $power ) . '" bg_size="cover" bg_pos="center"] [text_box width="45" position_x="80" position_y="50" text_align="right" bg="rgba(27,67,50,0.87)" text_color="light"][ux_text]<h2>همراه خوبت را از ائلمان پیدا کن.</h2><p>کیفیت، زیبایی و آرامش خاطر؛ همه در یک انتخاب.</p>[/ux_text][button text="شروع خرید" link="/shop/" color="white"][/text_box][/ux_banner][/section]';
+        $content .= '[section label="بنر پایانی" padding="40px 0px"][ux_banner height="330px" bg="' . absint( $power ) . '" bg_size="cover" bg_pos="center"] [text_box width="45" position_x="80" position_y="50" text_align="right" bg="rgba(27,67,50,0.87)" text_color="light"][ux_text]<h2>همراه خوبت را از ائلمان پیدا کن.</h2><p>کیفیت، زیبایی و آرامش خاطر؛ همه در یک انتخاب.</p>[/ux_text][button text="شروع خرید" link="' . esc_url( $shop_url ) . '" color="white"][/text_box][/ux_banner][/section]';
         return $content;
     }
 
