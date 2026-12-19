@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Elman Store Setup
  * Description: ساخت فروشگاه نمونه ائلمان برای WooCommerce و Flatsome؛ ایجاد دسته‌ها، محصولات نمونه، صفحات، تصاویر و صفحه اصلی قابل ویرایش با UX Builder.
- * Version: 1.7.1
+ * Version: 1.8.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -12,7 +12,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class Elman_Store_Setup {
-    const VERSION = '1.7.1';
+    const VERSION = '1.8.0';
     private static $instance;
     private $attachments = array();
     private $reset_seed_content = false;
@@ -29,6 +29,8 @@ final class Elman_Store_Setup {
         add_action( 'admin_init', array( $this, 'maybe_seed_shop_filters' ), 10 );
         add_action( 'admin_init', array( $this, 'maybe_auto_setup' ), 20 );
         add_action( 'admin_init', array( $this, 'maybe_assign_native_footer_block' ), 30 );
+        add_action( 'admin_init', array( $this, 'maybe_migrate_home_banners' ), 40 );
+        add_action( 'admin_bar_menu', array( $this, 'add_editor_shortcuts' ), 100 );
         add_action( 'admin_menu', array( $this, 'admin_menu' ), 80 );
         add_action( 'admin_post_elman_store_setup', array( $this, 'handle_setup' ) );
         add_shortcode( 'elman_contact_form', array( $this, 'render_contact_form' ) );
@@ -115,6 +117,75 @@ final class Elman_Store_Setup {
         // Restore the requested green Elman footer in Flatsome's native selector without rewriting its UX Block content.
         set_theme_mod( 'footer_block', 'elman-footer' );
         update_option( 'elman_footer_block_migration_version', '2', false );
+    }
+
+    public function maybe_migrate_home_banners() {
+        if ( ! current_user_can( 'manage_options' ) || 'flatsome' !== get_template() || '1' === get_option( 'elman_home_banner_layout_version' ) || ! post_type_exists( 'blocks' ) ) { return; }
+
+        $home_id = absint( get_option( 'page_on_front' ) );
+        $home = $home_id ? get_post( $home_id ) : get_page_by_path( 'home', OBJECT, 'page' );
+        if ( ! $home || false === strpos( (string) $home->post_content, 'elman-home-hero' ) ) { return; }
+
+        $content = (string) $home->post_content;
+        $updated = preg_replace( '~\\[block\\s+id="elman-home-promotions"\\s*\\]~u', '', $content );
+        $updated = preg_replace( '~\\[section\\b(?=[^\\]]*label="پیشنهادهای میانی")[^\\]]*\\].*?\\[/section\\]~us', '', $updated );
+
+        if ( ! preg_match( '~\\[block\\s+id="elman-home-fourth-banner"\\s*\\]~u', $updated ) ) {
+            $bottom_pattern = '~\\[section\\b(?=[^\\]]*label="بنر پایانی")[^\\]]*\\].*?\\[/section\\]~us';
+            if ( preg_match( $bottom_pattern, $updated, $matches ) ) {
+                $slug = 'elman-home-fourth-banner';
+                $existing = get_page_by_path( $slug, OBJECT, 'blocks' );
+                if ( $existing && trim( (string) $existing->post_content ) !== trim( $matches[0] ) ) { $slug = 'elman-home-fourth-banner-migrated'; }
+                $block = get_page_by_path( $slug, OBJECT, 'blocks' );
+                if ( ! $block ) {
+                    $block_id = wp_insert_post( array(
+                        'post_title' => 'بنر چهارم صفحه اصلی', 'post_name' => $slug, 'post_type' => 'blocks',
+                        'post_status' => 'publish', 'post_content' => $matches[0],
+                    ), true );
+                    if ( is_wp_error( $block_id ) ) { return; }
+                }
+                $updated = preg_replace( $bottom_pattern, '[block id="' . $slug . '"]', $updated, 1 );
+            } else {
+                $slug = 'elman-home-fourth-banner';
+                if ( ! get_page_by_path( $slug, OBJECT, 'blocks' ) ) {
+                    $block_id = wp_insert_post( array(
+                        'post_title' => 'بنر چهارم صفحه اصلی', 'post_name' => $slug, 'post_type' => 'blocks',
+                        'post_status' => 'publish', 'post_content' => $this->home_bottom_banner_section( home_url( '/shop/' ), $this->media( 'hero-power.jpg' ) ),
+                    ), true );
+                    if ( is_wp_error( $block_id ) ) { return; }
+                }
+                $updated = rtrim( $updated ) . "\n[block id=\"" . $slug . "\"]";
+            }
+        }
+
+        if ( $updated !== $content ) {
+            wp_update_post( array( 'ID' => $home->ID, 'post_content' => $updated ) );
+        }
+        update_option( 'elman_home_banner_layout_version', '1', false );
+    }
+
+    public function add_editor_shortcuts( $admin_bar ) {
+        if ( ! is_admin_bar_showing() || ! current_user_can( 'edit_pages' ) || ! post_type_exists( 'blocks' ) ) { return; }
+        $shortcuts = array(
+            array( 'elman-home-hero', 'ویرایش سه بنر اصلی با UX Builder' ),
+            array( 'elman-home-fourth-banner', 'ویرایش بنر چهارم با UX Builder' ),
+            array( 'elman-footer', 'ویرایش فوتر سبز با UX Builder' ),
+        );
+        foreach ( $shortcuts as $shortcut ) {
+            $block = get_page_by_path( $shortcut[0], OBJECT, 'blocks' );
+            if ( ! $block && 'elman-home-fourth-banner' === $shortcut[0] ) { $block = get_page_by_path( 'elman-home-fourth-banner-migrated', OBJECT, 'blocks' ); }
+            if ( ! $block || ! current_user_can( 'edit_post', $block->ID ) ) { continue; }
+            $url = get_edit_post_link( $block->ID, 'raw' );
+            if ( ! $url ) { continue; }
+            $admin_bar->add_node( array(
+                'id' => 'elman-edit-' . sanitize_html_class( $shortcut[0] ),
+                'parent' => 'site-name', 'title' => esc_html( $shortcut[1] ), 'href' => esc_url( $url ),
+            ) );
+        }
+    }
+
+    private function home_bottom_banner_section( $shop_url, $power_id ) {
+        return '[section label="بنر چهارم" class="elman-home-bottom" padding="40px 0px"][ux_banner height="330px" bg="' . absint( $power_id ) . '" bg_size="cover" bg_pos="center"] [text_box width="45" position_x="80" position_y="50" text_align="right" text_color="dark"][ux_text]<h2>همراه خوبت را از ائلمان پیدا کن.</h2><p>لوازم موردنیازت را از فروشگاه ببین.</p>[/ux_text][button text="رفتن به فروشگاه" link="' . esc_url( $shop_url ) . '" color="primary"][/text_box][/ux_banner][/section]';
     }
 
     private function apply_full_width_layout() {
@@ -588,8 +659,6 @@ final class Elman_Store_Setup {
         $power = $this->media( 'hero-power.jpg' );
         $shop_url = ! empty( $pages['shop'] ) ? get_permalink( $pages['shop'] ) : home_url( '/shop/' );
         // Use the wide hero artwork with clear copy space so these banners need no boxed text panel.
-        $banner_case = $case;
-        $banner_power = $power;
         $slides = '[ux_slider timer="6000" arrows="true" bullets="true"]';
         $slide_data = array(
             array( $case, 'محافظی به زیبایی گوشی‌ات', 'زیبایی گوشی‌ات را ماندگار کن.', 'قاب‌های خوش‌ساخت و مقاوم برای محافظتی که از چشم نمی‌افتد.', 'دیدن قاب‌های جدید' ),
@@ -614,16 +683,13 @@ final class Elman_Store_Setup {
         $content .= $benefits_block ? '[block id="elman-home-benefits"]' : $benefits_section;
         $content .= '[section label="دسته‌بندی‌ها" padding="56px 0px 24px"][row][col span="12"][title text="انتخاب آسان، زندگی راحت‌تر" tag_name="h2"][/col][/row][product_categories number="8" columns="4" hide_empty="0" orderby="menu_order"][/section]';
         $content .= '[section label="محصولات منتخب" id="elman-products" bg_color="#F6F2EA" padding="56px 0px"][row][col span="12"][title text="محبوب‌های این روزها" tag_name="h2"][/col][/row][products limit="8" columns="4" orderby="popularity" order="DESC"][/section]';
-        $promotions = '[section label="پیشنهادهای میانی" class="elman-home-promotions" padding="40px 0px"][row]';
-        $promotions .= '[col span="6"][ux_banner height="300px" bg="' . absint( $banner_power ) . '" bg_size="cover" bg_pos="center"] [text_box width="55" position_x="80" position_y="50" text_align="right" text_color="dark"][ux_text]<h2>انرژی همراهت بماند.</h2><p>پاوربانک‌های روزمره را ببین.</p>[/ux_text][button text="دیدن پاوربانک‌ها" link="/product-category/power-bank/" color="primary"][/text_box][/ux_banner][/col]';
-        $promotions .= '[col span="6"][ux_banner height="300px" bg="' . absint( $banner_case ) . '" bg_size="cover" bg_pos="center"] [text_box width="55" position_x="80" position_y="50" text_align="right" text_color="dark"][ux_text]<h2>قاب مناسب را پیدا کن.</h2><p>مدل گوشی‌ات را با مشخصات محصول بسنج.</p>[/ux_text][button text="دیدن قاب‌ها" link="/product-category/phone-cases/" color="primary"][/text_box][/ux_banner][/col][/row][/section]';
-        $promotion_block = $this->save_ux_block( 'elman-home-promotions', 'بنرهای پیشنهادی صفحه اصلی', $promotions );
-        $content .= $promotion_block ? '[block id="elman-home-promotions"]' : $promotions;
         $content .= '[section label="انتخاب آگاهانه" class="elman-home-guidance" bg_color="#FDFBF7" padding="48px 0px"][row][col span="12"][title text="انتخابی که با دستگاهت سازگار باشد" tag_name="h2"][/col][/row][row columns="3"]';
         $content .= '[col span="4"][ux_text]<h3>۱. مدل دستگاهت را پیدا کن</h3><p>نام و مدل کامل گوشی یا وسیله را از تنظیمات دستگاه بررسی کن؛ شباهت نام مدل‌ها همیشه به معنی سازگاری نیست.</p>[/ux_text][/col]';
         $content .= '[col span="4"][ux_text]<h3>۲. مشخصات کالا را بخوان</h3><p>نوع درگاه، ابعاد، سازگاری و اقلام همراه را در توضیحات محصول تطبیق بده؛ اگر ابهامی بود از فرم تماس بپرس.</p>[/ux_text][/col]';
         $content .= '[col span="4"][ux_text]<h3>۳. شرایط سفارش را ببین</h3><p>هزینه و روش ارسال در مرحله‌ی تسویه‌حساب نمایش داده می‌شود. شرایط بازگشت کالا را پیش از خرید در صفحه‌ی راهنما مطالعه کن.</p>[/ux_text][/col][/row][/section]';
-        $content .= '[section label="بنر پایانی" class="elman-home-bottom" padding="40px 0px"][ux_banner height="330px" bg="' . absint( $power ) . '" bg_size="cover" bg_pos="center"] [text_box width="45" position_x="80" position_y="50" text_align="right" text_color="dark"][ux_text]<h2>همراه خوبت را از ائلمان پیدا کن.</h2><p>لوازم موردنیازت را از فروشگاه ببین.</p>[/ux_text][button text="رفتن به فروشگاه" link="' . esc_url( $shop_url ) . '" color="primary"][/text_box][/ux_banner][/section]';
+        $fourth_banner = $this->home_bottom_banner_section( $shop_url, $power );
+        $fourth_block = $this->save_ux_block( 'elman-home-fourth-banner', 'بنر چهارم صفحه اصلی', $fourth_banner );
+        $content .= $fourth_block ? '[block id="elman-home-fourth-banner"]' : $fourth_banner;
         return $content;
     }
 
