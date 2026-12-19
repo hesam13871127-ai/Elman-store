@@ -126,18 +126,31 @@ body.single-product .product-gallery img { border-radius: 10px; }
   .elman-home-hero .text-box { width: min(82%, 500px) !important; }
 }
 @media (max-width: 549px) {
-  /* Compact mobile-only banners: the whole artwork stays above a shorter, separate copy area. */
-  body.home .banner { height: auto !important; min-height: 0 !important; padding-top: calc(56.25vw + 100px) !important; }
-  body.home .elman-home-hero .banner { padding-top: calc(56.25vw + 190px) !important; }
+  /* Mobile-only artwork and a separate editable copy card; desktop banners retain their original layout. */
+  body.home .banner { height: auto !important; min-height: 0 !important; padding-top: calc(56.25vw + 125px) !important; }
+  body.home .elman-home-hero .banner { padding-top: calc(56.25vw + 225px) !important; }
+  body.home .elman-home-promotions .banner,
+  body.home .elman-home-bottom .banner { padding-top: calc(56.25vw + 125px) !important; }
   body.home .banner .banner-bg img.bg { object-fit: contain !important; object-position: center top !important; background-color: var(--elman-cream); }
-  body.home .banner .text-box { left: 50% !important; right: auto !important; top: calc(56.25vw + 50px) !important; width: 90% !important; max-width: none; transform: translate(-50%, -50%) !important; padding: 0 !important; }
-  body.home .elman-home-hero .text-box { top: calc(56.25vw + 85px) !important; }
-  .elman-home-hero .text-box h1 { font-size: 20px; line-height: 1.4; margin: 4px 0 6px; }
-  .elman-home-hero .text-box p { font-size: 12px; line-height: 1.6; margin-bottom: 6px; }
+  body.home .elman-home-hero .slider .banner:nth-child(1) .banner-bg,
+  body.home .elman-home-promotions .row > .col:nth-child(2) .banner .banner-bg { background: var(--elman-cream) url("../images/mobile-banner-case.jpg") center top / contain no-repeat !important; }
+  body.home .elman-home-hero .slider .banner:nth-child(2) .banner-bg { background: var(--elman-cream) url("../images/mobile-banner-audio.jpg") center top / contain no-repeat !important; }
+  body.home .elman-home-hero .slider .banner:nth-child(3) .banner-bg,
+  body.home .elman-home-promotions .row > .col:nth-child(1) .banner .banner-bg,
+  body.home .elman-home-bottom .banner .banner-bg { background: var(--elman-cream) url("../images/mobile-banner-power.jpg") center top / contain no-repeat !important; }
+  body.home .elman-home-hero .banner .banner-bg img.bg,
+  body.home .elman-home-promotions .banner .banner-bg img.bg,
+  body.home .elman-home-bottom .banner .banner-bg img.bg { display: none !important; }
+  body.home .banner .text-box { left: 50% !important; right: auto !important; top: calc(56.25vw + 62px) !important; width: 92% !important; max-width: none; transform: translate(-50%, -50%) !important; padding: 0 !important; }
+  body.home .elman-home-hero .banner .text-box { top: calc(56.25vw + 100px) !important; }
+  body.home .banner .text-box-content { padding: 12px 15px !important; background: rgba(255,255,255,.96) !important; border: 1px solid var(--elman-line) !important; border-radius: 13px !important; box-shadow: 0 7px 20px rgba(28,25,23,.09) !important; }
+  body.home .banner .text-box-content .text-inner { padding: 0 !important; }
+  .elman-home-hero .text-box h1 { font-size: 19px; line-height: 1.35; margin: 3px 0 5px; }
+  .elman-home-hero .text-box p { font-size: 11.5px; line-height: 1.5; margin-bottom: 5px; }
   .elman-home-promotions .text-box h2,
-  .elman-home-bottom .text-box h2 { font-size: 18px; line-height: 1.4; margin-bottom: 6px; }
+  .elman-home-bottom .text-box h2 { font-size: 17px; line-height: 1.35; margin-bottom: 5px; }
   .elman-home-promotions .text-box p,
-  .elman-home-bottom .text-box p { font-size: 11px; line-height: 1.5; margin-bottom: 4px; }
+  .elman-home-bottom .text-box p { font-size: 11px; line-height: 1.45; margin-bottom: 4px; }
   body.home .banner .text-box .button { margin-top: 4px; font-size: 11px; padding-inline: 12px; }
   .elman-home-guidance .col-inner { padding: 16px; }
   .elman-editorial, .elman-contact-page { padding: 20px 16px; }
